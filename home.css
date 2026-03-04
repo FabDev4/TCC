@@ -1,0 +1,24 @@
+@charset "UFT-8";
+* {
+}
+
+body{
+background-color: skyblue;
+}
+
+header{
+background-color: rgb(86, 133, 151);
+width: auto;
+height: auto;
+}
+
+main{background-color: rgb(21, 118, 157);
+width: auto;
+height: auto;
+}
+
+footer{
+background-color: rgb(28, 48, 56);
+width: auto;
+height: auto;
+}
