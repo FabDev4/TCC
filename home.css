@@ -8,32 +8,10 @@ background-color: skyblue;
 background-image: url(imagnes/imagem\ home01.png);
 background-repeat: no-repeat;
 background-size: cover;
-}
-
-header{
-background-color: rgb(86, 133, 151);
-width: auto;
-height: flex;
-border-radius: 2px;
-
-}
-
-main{
-background-color: rgba(52, 142, 178, 0.571);
-width: 50%;
 height: 100vh;
-justify-self: right;
 }
-header > a{
-    display: inline-flex;
-padding: 20px;
-border-radius: 10px;
-border: 2px solid black;
-background-color: blue;
-color: white;
-text-decoration: none;
-margin: 5px;
-justify-content: center;
-align-items: center;
-width: 150px;
-}
+
+
+
+
+
