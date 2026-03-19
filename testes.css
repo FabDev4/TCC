@@ -1,0 +1,40 @@
+*{
+margin: 0%;
+box-sizing: border-box;
+padding: 0;
+}
+
+.conteiner {
+width: 100%;
+height: 100dvh;
+background-color: #dedede;
+display: flex;
+align-items: center;
+justify-content: center;
+}
+
+.quadrado {
+display: flex;
+width: 200px;
+height: 200px;
+background-color: blue;
+position: top;
+border-radius: 50%;
+}
+
+.quadrado1 {
+display: flex;
+width: 200px;
+height: 200px;
+background-color: blue;
+border-radius: 10px;
+}
+
+.quadrado2 {
+  width: 0;
+  height: 0;
+  border-left: 50px solid transparent;  /* Lado esquerdo invisível */
+  border-right: 50px solid transparent; /* Lado direito invisível */
+  border-bottom: 100px solid blue;      /* Base colorida (altura) */
+}
+
