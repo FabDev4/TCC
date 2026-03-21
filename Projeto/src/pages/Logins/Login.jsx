@@ -1,11 +1,12 @@
-import './Styles.js'
 import { Link } from 'react-router-dom'
+import styles from './Style.module.css'
 
 function Login(){
     return(
         <>
-        <h1>oi</h1>
-        <Link to="/">Voltar para Home</Link>
+        <div>
+            
+        </div>
         
         </>
     )
