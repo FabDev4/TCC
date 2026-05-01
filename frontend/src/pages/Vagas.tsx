@@ -109,7 +109,7 @@ const Vagas = () => {
                 </div>
 
                 <Button variant="hero" className="w-full" size="sm">
-                  Candidatar-se
+                  Contratar
                 </Button>
               </motion.div>
             ))}
