@@ -1,43 +1,38 @@
 import express from 'express';
 import mongoose from 'mongoose';
+import path from 'node:path';
+import auth from './src/routes/auth.js'
 
 const app = express();
 const { Schema } = mongoose;
+const __dirname = import.meta.dirname;
 
+// Variáveis .env
+    const PORT = process.env.PORT || 3000;
+    const MONGOURL = process.env.MONGO_URL;
 
-// Conectando no mongo
-main().catch((err) => console.log(err));
+// Configurações
 
-async function main() {
-  await mongoose.connect('mongodb://localhost/bicando');
-}
+    // Express Body Parser
+        app.use(express.urlencoded({ extended: true }));
+        app.use(express.json());
 
-// Definindo schema de usuários
-const UserSchema = new Schema({
-    name: {
-        type: String,
-        require: true
-    },
-    email: {
-        type: String,
-        require: true
-    },
-    password: {
-        type: String,
-        require: true
-    },
-    telefone: {
-        type: Number,
-        require: true
-    }
+    // Mongoose
+        main().then(() => {
+            console.log("Banco de dados conectado")
+        }).catch((err) =>{
+            console.log("Houve um problema ao ligar o BD")
+        });
+
+        async function main() {
+            await mongoose.connect(MONGOURL);
+        }
+
+// Rotas
+    app.use('/login', auth)
+
+app.listen(PORT, () => {
+    console.log(`Rodando em http://localhost:${PORT}`);
 })
 
 
-const users = mongoose.model('users', UserSchema)
-
-new users({
-    name: "Kalpas",
-    email: "kalpas@email.com",
-    password: "kalpassigma",
-    telefone: 12666666666
-})
