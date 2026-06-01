@@ -25,7 +25,7 @@ const Login = () => {
           to="/"
           className="inline-flex items-center gap-2 text-primary-foreground/60 hover:text-emerald-glow transition-colors mb-8"
         >
-          <ArrowLeft className="w-4 h-4" /> Voltar ao início
+          <ArrowLeft className="w-4 h-4" /> Voltar 
         </Link>
 
         <div className="bg-card rounded-2xl p-8 shadow-xl border border-border">
@@ -83,7 +83,7 @@ const Login = () => {
 
             <div className="relative">
               <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-              <Input type="password" placeholder="Senha" className="pl-10" />
+              <Input type="password" placeholder="Senha" className="pl-10"/>
             </div>
 
             {!isLogin && (

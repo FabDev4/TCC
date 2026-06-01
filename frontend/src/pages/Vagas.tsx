@@ -5,6 +5,8 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import Navbar from "@/components/Navbar";
 import { useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { useAuth } from "@/auth/AuthContext";
 
 const vagasMock = [
   { id: 1, titulo: "Pintor Residencial", local: "Cachoeira Paulista, SP", tipo: "Diária", valor: "R$ 200", categoria: "Construção", urgente: true },
@@ -15,11 +17,13 @@ const vagasMock = [
   { id: 6, titulo: "Cuidador de Pets", local: "São Paulo, SP", tipo: "Diária", valor: "R$ 100", categoria: "Animais", urgente: false },
 ];
 
-const categorias = ["Todos", "Construção", "Eventos", "Montagem", "Limpeza", "Elétrica", "Animais"];
+const categorias = ["Todos", "Construção", "Eventos", "Montagem", "Limpeza", "Elétrica", "Animais", "Outros"];
 
 const Vagas = () => {
   const [filtro, setFiltro] = useState("Todos");
   const [busca, setBusca] = useState("");
+  const navigate = useNavigate();
+  const { logado } = useAuth();
 
   const vagasFiltradas = vagasMock.filter((v) => {
     const matchCategoria = filtro === "Todos" || v.categoria === filtro;
@@ -108,9 +112,21 @@ const Vagas = () => {
                   </div>
                 </div>
 
-                <Button variant="hero" className="w-full" size="sm">
+                <Button
+                  variant="hero"
+                  className="w-full"
+                  size="sm"
+                  onClick={() => {
+                    // Sem back-end ainda: usa o AuthContext (mock via localStorage)
+                    // logado: vai para “Cadastro de Bico” (placeholder atual)
+                    // não logado: vai para “Cadastro de Usuário” (placeholder atual)
+                    if (logado) navigate("/login", { state: { next: "/cadastro-bico" } });
+                    else navigate("/login", { state: { next: "/login" } });
+                  }}
+                >
                   Candidatar-se
                 </Button>
+
               </motion.div>
             ))}
           </div>
