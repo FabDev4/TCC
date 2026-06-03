@@ -1,0 +1,31 @@
+{
+  "name": "tcc",
+  "version": "1.0.0",
+  "description": "Nosso TCC do terceiro ano de Desenvolvimento de sistemas, ETEC\r - Para rodar na sua maquina, logo após de puxar os arquivos para seu pc use o \"npm install\" no terminal dentro da pasta Projeto para instalar dependencias necessarias, logo após o \"npm run dev\" para iniciar o site, deve aparacer uma URL local, so abrir no navegador",
+  "main": "index.js",
+  "directories": {
+    "test": "test"
+  },
+  "scripts": {
+    "start": "node backend/server.js"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/FabDev4/TCC.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "bugs": {
+    "url": "https://github.com/FabDev4/TCC/issues"
+  },
+  "homepage": "https://github.com/FabDev4/TCC#readme",
+  "dependencies": {
+    "dotenv": "^17.4.2"
+  },
+  "devDependencies": {
+    "@types/react": "^19.2.16",
+    "@types/react-dom": "^19.2.3"
+  }
+}
