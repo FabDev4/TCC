@@ -17,6 +17,22 @@ const userSchema = new Schema({
         type: String,
         required: true
     },
+    isAdmin: {
+        type: Boolean,
+        default: false
+    },
+    row: { // Cargo (trabalhador ou cliente)
+        type: Boolean,
+        default: false // trabalhadores são true, clientes são false
+    },
+    avaliation: {
+        type: Number,
+        default: 0
+    },
+    createdAt: {
+        type: Date,
+        default: Date.now
+    }
 })
 
 export default mongoose.model('User', userSchema);

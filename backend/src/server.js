@@ -2,7 +2,7 @@ import express from 'express';
 import mongoose from 'mongoose';
 import path from 'node:path';
 import 'dotenv/config';
-import auth from './routes/auth.js'
+import users from './routes/users.js'
 
 const app = express();
 const { Schema } = mongoose;
@@ -20,8 +20,8 @@ const clientOptions = { serverApi: { version: '1', strict: true, deprecationErro
         app.use(express.json());
 
 
-// Rotas (aqui você vai ver o código das rotas nos arquivos na pasta routes)
-    app.use('/login', auth)
+// Rotas (você vai conseguir ver o código das rotas nos arquivos na pasta routes)
+    app.use('/auth', users);
 
 // Startando servidor 
     async function startServer() {

@@ -3,12 +3,12 @@ import { Target, Heart, Lightbulb, Users } from "lucide-react";
 import Navbar from "@/components/Navbar";
 
 const criadores = [
-  { nome: "Luiz Henrique", papel: "Desenvolvedor Full Stack", bio: "Apaixonado por tecnologia e inovação social." },
-  { nome: "Fabrício Rodrígues", papel: "Designer UX/UI", bio: "Focado em criar experiências intuitivas e acessíveis." },
-  { nome: "João Pedro 3", papel: "Desenvolvedor Back-end", bio: "Integração da parte Gráfica com a funcional." },
+  { nome: "Luiz Henrique", papel: "Desenvolvedor Front-end", bio: "Apaixonado por tecnologia e inovação social." },
+  { nome: "Fabrício Rodrígues", papel: "Desenvolvedor Front-end", bio: "Focado em criar experiências intuitivas e acessíveis." },
+  { nome: "João Pedro", papel: "Desenvolvedor Back-end", bio: "Integração da parte Gráfica com a funcional." },
   { nome: "Kauã Alexandre", papel: "Desenvolvedor Back-end", bio: "Integração da parte Gráfica com a funcional." },
-  { nome: "Anne Cristini", papel: "Analista de Sistemas", bio: "Analisa e documenta a parte Teórica do projeto." },
-  { nome: "Nattan Medeiros", papel: "Gogoboy", bio: "Rebola de ladinho para os crias, vestido de stripper." }
+  { nome: "Anne Cristini", papel: "Documentação técnica", bio: "Analisa e documenta a parte técnica/teórica do projeto." },
+  { nome: "Nattan Medeiros", papel: "Gogoboy", bio: "Rebola GOSTOSO de ladinho para os crias, vestido de stripper ou pelado." }
 ];
 
 const valores = [
