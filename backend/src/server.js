@@ -1,19 +1,19 @@
 import express from 'express';
 import mongoose from 'mongoose';
-import path from 'node:path';
+import cors from 'cors';
 import 'dotenv/config';
 import auth from './routes/auth.js'
 
 const app = express();
-const { Schema } = mongoose;
-const __dirname = import.meta.dirname;
 
 // Variáveis .env
 const PORT = process.env.PORT || 3000;
 const MONGOURL = process.env.MONGO_URL;
-const clientOptions = { serverApi: { version: '1', strict: true, deprecationErrors: true } };
 
 // Configurações
+
+    // CORS (permite o frontend em http://localhost:8080 acessar a API)
+        app.use(cors());
 
     // Express Body Parser
         app.use(express.urlencoded({ extended: true }));

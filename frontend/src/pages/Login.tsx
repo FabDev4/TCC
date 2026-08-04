@@ -1,12 +1,93 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
 import { Briefcase, Mail, Lock, User, ArrowLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { toast } from "@/components/ui/sonner";
+import { useAuth } from "@/auth/AuthContext";
+
+const API_URL = "/login";
 
 const Login = () => {
   const [isLogin, setIsLogin] = useState(true);
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [loading, setLoading] = useState(false);
+  const { login } = useAuth();
+  const navigate = useNavigate();
+
+  const resetForm = () => {
+    setName("");
+    setEmail("");
+    setPassword("");
+    setConfirmPassword("");
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+
+    if (loading) return;
+
+    // Validação simples (cadastro)
+    if (!isLogin) {
+      if (!name.trim()) {
+        toast.error("Informe seu nome");
+        return;
+      }
+      if (password !== confirmPassword) {
+        toast.error("As senhas não coincidem");
+        return;
+      }
+    }
+
+    if (!email.trim() || !password) {
+      toast.error("Informe e-mail e senha");
+      return;
+    }
+
+    setLoading(true);
+
+    try {
+      const endpoint = isLogin ? `${API_URL}/` : `${API_URL}/cadastro`;
+      const body = isLogin
+        ? { email, password }
+        : { name, email, password };
+
+      const res = await fetch(endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+
+      const data = await res.json();
+
+      if (!res.ok) {
+        const mensagem = data.errors ? data.errors.join(", ") : data.message;
+        toast.error(mensagem || "Erro inesperado");
+        return;
+      }
+
+      if (isLogin) {
+        // Login: guarda token e dados do usuário
+        login(data.token, data.user);
+        toast.success("Login realizado com sucesso!");
+        navigate("/");
+      } else {
+        // Cadastro: muda para a aba de login
+        toast.success("Conta criada! Faça login para continuar.");
+        resetForm();
+        setIsLogin(true);
+      }
+    } catch (err) {
+      console.error(err);
+      toast.error("Não foi possível conectar ao servidor");
+    } finally {
+      setLoading(false);
+    }
+  };
 
   return (
     <div className="min-h-screen bg-hero-gradient flex items-center justify-center p-4 relative overflow-hidden">
@@ -25,7 +106,7 @@ const Login = () => {
           to="/"
           className="inline-flex items-center gap-2 text-primary-foreground/60 hover:text-emerald-glow transition-colors mb-8"
         >
-          <ArrowLeft className="w-4 h-4" /> Voltar 
+          <ArrowLeft className="w-4 h-4" /> Voltar
         </Link>
 
         <div className="bg-card rounded-2xl p-8 shadow-xl border border-border">
@@ -62,7 +143,7 @@ const Login = () => {
             </button>
           </div>
 
-          <form className="space-y-4" onSubmit={(e) => e.preventDefault()}>
+          <form className="space-y-4" onSubmit={handleSubmit}>
             {!isLogin && (
               <motion.div
                 initial={{ opacity: 0, height: 0 }}
@@ -71,19 +152,36 @@ const Login = () => {
               >
                 <div className="relative">
                   <User className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-                  <Input placeholder="Nome completo" className="pl-10" />
+                  <Input
+                    placeholder="Nome completo"
+                    className="pl-10"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                  />
                 </div>
               </motion.div>
             )}
 
             <div className="relative">
               <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-              <Input type="email" placeholder="E-mail" className="pl-10" />
+              <Input
+                type="email"
+                placeholder="E-mail"
+                className="pl-10"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+              />
             </div>
 
             <div className="relative">
               <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-              <Input type="password" placeholder="Senha" className="pl-10"/>
+              <Input
+                type="password"
+                placeholder="Senha"
+                className="pl-10"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+              />
             </div>
 
             {!isLogin && (
@@ -93,13 +191,29 @@ const Login = () => {
               >
                 <div className="relative">
                   <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-                  <Input type="password" placeholder="Confirmar senha" className="pl-10" />
+                  <Input
+                    type="password"
+                    placeholder="Confirmar senha"
+                    className="pl-10"
+                    value={confirmPassword}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
+                  />
                 </div>
               </motion.div>
             )}
 
-            <Button variant="hero" className="w-full" size="lg">
-              {isLogin ? "Entrar" : "Criar Conta"}
+            <Button
+              variant="hero"
+              className="w-full"
+              size="lg"
+              type="submit"
+              disabled={loading}
+            >
+              {loading
+                ? "Aguarde..."
+                : isLogin
+                ? "Entrar"
+                : "Criar Conta"}
             </Button>
           </form>
 

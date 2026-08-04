@@ -115,7 +115,9 @@ const Sobre = () => {
                 transition={{ delay: i * 0.15 }}
                 className="text-center p-6 rounded-xl bg-card border border-border hover:border-emerald/40 transition-all"
               >
+                {/* Imagem do criador */}
                 <div className="w-20 h-20 rounded-full bg-emerald/10 flex items-center justify-center mx-auto mb-4">
+                {/* Placeholder para a inicial do nome, pode ser substituído por uma imagem real */}
                   <span className="font-display text-2xl font-bold text-emerald">
                     {pessoa.nome.charAt(0)}
                   </span>

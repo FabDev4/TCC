@@ -5,8 +5,6 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import Navbar from "@/components/Navbar";
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
-import { useAuth } from "@/auth/AuthContext";
 
 const vagasMock = [
   { id: 1, titulo: "Pintor Residencial", local: "Cachoeira Paulista, SP", tipo: "Diária", valor: "R$ 200", categoria: "Construção", urgente: true },
@@ -20,10 +18,8 @@ const vagasMock = [
 const categorias = ["Todos", "Construção", "Eventos", "Montagem", "Limpeza", "Elétrica", "Animais", "Outros"];
 
 const Vagas = () => {
-  const [filtro, setFiltro] = useState("Todos");
+const [filtro, setFiltro] = useState("Todos");
   const [busca, setBusca] = useState("");
-  const navigate = useNavigate();
-  const { logado } = useAuth();
 
   const vagasFiltradas = vagasMock.filter((v) => {
     const matchCategoria = filtro === "Todos" || v.categoria === filtro;

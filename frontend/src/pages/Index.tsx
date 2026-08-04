@@ -58,7 +58,7 @@ const Index = () => {
               </span>
               <h1 className="font-display text-5xl md:text-7xl font-bold text-primary-foreground leading-tight mb-6">
                 Encontre seu próximo{" "}
-                <span className="text-gradient-emerald">bico</span>{" "}
+                <span className="text-gradient-emerald">Bico</span>{" "}
                 agora mesmo
               </h1>
               <p className="text-lg md:text-xl text-primary-foreground/70 mb-8 max-w-xl">
