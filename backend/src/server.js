@@ -2,7 +2,7 @@ import express from 'express';
 import mongoose from 'mongoose';
 import cors from 'cors';
 import 'dotenv/config';
-import auth from './routes/auth.js'
+import users from './routes/users.js'
 
 const app = express();
 
@@ -20,8 +20,8 @@ const MONGOURL = process.env.MONGO_URL;
         app.use(express.json());
 
 
-// Rotas (aqui você vai ver o código das rotas nos arquivos na pasta routes)
-    app.use('/login', auth)
+// Rotas (você vai conseguir ver o código das rotas nos arquivos na pasta routes)
+    app.use('/auth', users);
 
 // Startando servidor 
     async function startServer() {
