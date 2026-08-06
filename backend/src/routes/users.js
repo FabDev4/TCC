@@ -1,18 +1,78 @@
 import express from "express";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
+import multer from "multer";
+import path from "path";
+import { fileURLToPath } from "url";
 import User from '../models/User.js';
+import { authMiddleware } from '../middleware/auth.js';
 
 const router = express.Router();
 
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
 const JWT_SECRET = process.env.JWT_SECRET || "bicando_bicos_secret";
 
+// Configuração do multer para upload de imagens de perfil
+const storage = multer.diskStorage({
+    destination: (req, file, cb) => {
+        cb(null, path.join(__dirname, '../../uploads'));
+    },
+    filename: (req, file, cb) => {
+        const unique = Date.now() + '-' + Math.round(Math.random() * 1e9);
+        const ext = path.extname(file.originalname) || '.jpg';
+        cb(null, `avatar-${unique}${ext}`);
+    }
+});
+
+const upload = multer({
+    storage,
+    limits: { fileSize: 5 * 1024 * 1024 }, // limite de 5MB
+    fileFilter: (req, file, cb) => {
+        const allowed = /jpeg|jpg|png|gif|webp/;
+        const ok = allowed.test(path.extname(file.originalname).toLowerCase());
+        if (ok) cb(null, true);
+        else cb(new Error('Formato de imagem não suportado'));
+    }
+});
+
+// Rota protegida: retorna os dados do usuário logado (a partir do token)
+router.get('/me', authMiddleware, async (req, res) => {
+    try {
+        const user = await User.findById(req.user.id).lean();
+        if (!user) {
+            return res.status(404).json({ message: 'Usuário não encontrado' });
+        }
+        const { password, ...safeUser } = user;
+        return res.status(200).json(safeUser);
+    } catch (err) {
+        console.log("Houve um erro ao buscar o usuário logado", err);
+        return res.status(400).json({ message: 'Erro ao buscar usuário', error: String(err) });
+    }
+});
+
 router.get('/users', async (req, res) => {
-    User.find().sort().lean().then((users) => {
-        res.status(200).json(users)
-    }).catch((err) => {
+    try {
+        // Retorna apenas usuários que optaram por ficar visíveis na página de trabalhadores
+        const users = await User.find({ perfilPublico: true }).sort().lean();
+        // Remove o campo senha antes de retornar
+        const safeUsers = users.map(({ password, ...rest }) => rest);
+        res.status(200).json(safeUsers);
+    } catch (err) {
         res.status(400).json({ message: 'Erro ao buscar usuários', error: String(err) });
-    })
+    }
+});
+
+// Rota protegida: retorna todos os usuários (para o dono do perfil)
+router.get('/users/all', authMiddleware, async (req, res) => {
+    try {
+        const users = await User.find().sort().lean();
+        const safeUsers = users.map(({ password, ...rest }) => rest);
+        res.status(200).json(safeUsers);
+    } catch (err) {
+        res.status(400).json({ message: 'Erro ao buscar usuários', error: String(err) });
+    }
 });
 
 // Rota que cadastra o usuário quando ele clicar em cadastrar
@@ -49,13 +109,18 @@ router.post('/cadastro', async (req, res) => {
             return res.status(400).json({ errors: ["E-mail já cadastrado"] });
         }
 
-        // Criptografa a senha antes de salvar
+// Criptografa a senha antes de salvar
         const hashedPassword = await bcrypt.hash(password, 10);
+
+        // Tipo de perfil (trabalhador ou empresa)
+        const tipo = req.body.tipo === 'empresa' ? 'empresa' : 'trabalhador';
 
         const newUser = {
             name: name.trim(),
             email: email,
-            password: hashedPassword
+            password: hashedPassword,
+            tipo,
+            row: tipo === 'trabalhador'
         };
 
         await new User(newUser).save();
@@ -96,13 +161,16 @@ router.post('/', async (req, res) => {
             { expiresIn: '7d' }
         );
 
-        return res.json({
+return res.json({
             message: "Login realizado com sucesso",
             token,
             user: {
                 id: user._id,
                 name: user.name,
-                email: user.email
+                email: user.email,
+                avatar: user.avatar || "",
+                tipo: user.tipo || "trabalhador",
+                perfilPublico: typeof user.perfilPublico === "boolean" ? user.perfilPublico : true
             }
         });
     } catch (err) {
@@ -111,7 +179,7 @@ router.post('/', async (req, res) => {
     }
 });
 
-router.delete('delete/:id', async (req, res) => {
+router.delete('/delete/:id', authMiddleware, async (req, res) => {
     const id = req.params.id;
     try {
         await User.findByIdAndDelete(id);
@@ -122,19 +190,70 @@ router.delete('delete/:id', async (req, res) => {
     }
 });
 
-router.put('/update/:id', async (req, res) => {
+router.put('/update/:id', authMiddleware, async (req, res) => {
     const id = req.params.id;
-    const { name, email, password } = req.body;
+    const { name, email, password, tipo, perfilPublico } = req.body;
 
     try {
-        const updatedUser = await User.findByIdAndUpdate(id, { name, email, password }, { new: true });
+        // Segurança: apenas o próprio usuário logado pode editar o próprio perfil
+        if (req.user.id !== id) {
+            return res.status(403).json({ message: 'Você não tem permissão para editar este usuário' });
+        }
+
+        // Se uma nova senha for fornecida, criptografa antes de salvar
+let updateData = { name, email };
+        if (tipo === 'trabalhador' || tipo === 'empresa') {
+            updateData.tipo = tipo;
+            updateData.row = tipo === 'trabalhador';
+        }
+        if (typeof perfilPublico === 'boolean') {
+            updateData.perfilPublico = perfilPublico;
+        }
+        if (password && password.trim().length > 0) {
+            // Valida a força da senha
+            if (!/[A-Z]/.test(password) || !/[a-z]/.test(password) || !/\d/.test(password) || password.length < 8) {
+                return res.status(400).json({ message: "A senha deve ter pelo menos 8 caracteres, com letra maiúscula, minúscula e número" });
+            }
+            updateData.password = await bcrypt.hash(password, 10);
+        }
+
+        const updatedUser = await User.findByIdAndUpdate(id, updateData, { new: true });
         if (!updatedUser) {
             return res.status(404).json({ message: 'Usuário não encontrado' });
         }
-        res.status(200).json({ message: 'Usuário atualizado com sucesso', user: updatedUser });
+        const { password: hash, ...safeUser } = updatedUser.toObject();
+        res.status(200).json({ message: 'Usuário atualizado com sucesso', user: safeUser });
     } catch (err) {
         console.log("Houve um erro ao atualizar o usuário", err);
         return res.status(400).json({ message: 'Erro ao atualizar usuário', error: String(err) });
+    }
+})
+
+// Rota de upload da foto de perfil (apenas o próprio usuário)
+router.post('/upload/:id', authMiddleware, upload.single('avatar'), async (req, res) => {
+    const id = req.params.id;
+
+    try {
+        // Segurança: apenas o próprio usuário pode enviar a própria foto
+        if (req.user.id !== id) {
+            return res.status(403).json({ message: 'Você não tem permissão para alterar este usuário' });
+        }
+
+        if (!req.file) {
+            return res.status(400).json({ message: 'Nenhuma imagem enviada' });
+        }
+
+        const avatarPath = `/uploads/${req.file.filename}`;
+        const updatedUser = await User.findByIdAndUpdate(id, { avatar: avatarPath }, { new: true });
+        if (!updatedUser) {
+            return res.status(404).json({ message: 'Usuário não encontrado' });
+        }
+
+        const { password: hash, ...safeUser } = updatedUser.toObject();
+        res.status(200).json({ message: 'Foto de perfil atualizada com sucesso', user: safeUser });
+    } catch (err) {
+        console.log("Houve um erro ao enviar a foto", err);
+        return res.status(400).json({ message: err.message || 'Erro ao enviar foto', error: String(err) });
     }
 })
 

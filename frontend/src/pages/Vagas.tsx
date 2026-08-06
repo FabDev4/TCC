@@ -5,6 +5,9 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import Navbar from "@/components/Navbar";
 import { useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { toast } from "@/components/ui/sonner";
+import { useAuth } from "@/auth/AuthContext";
 
 const vagasMock = [
   { id: 1, titulo: "Pintor Residencial", local: "Cachoeira Paulista, SP", tipo: "Diária", valor: "R$ 200", categoria: "Construção", urgente: true },
@@ -18,8 +21,20 @@ const vagasMock = [
 const categorias = ["Todos", "Construção", "Eventos", "Montagem", "Limpeza", "Elétrica", "Animais", "Outros"];
 
 const Vagas = () => {
-const [filtro, setFiltro] = useState("Todos");
+  const [filtro, setFiltro] = useState("Todos");
   const [busca, setBusca] = useState("");
+  const { logado } = useAuth();
+  const navigate = useNavigate();
+
+  const handleContratar = (vaga: { id: number; titulo: string }) => {
+    if (!logado) {
+      toast.error("Você precisa entrar para contratar um bico.");
+      navigate("/login", { state: { from: "/vagas" } });
+      return;
+    }
+    // Usuário logado: por enquanto, apenas feedback
+    toast.success(`Você manifestou interesse em: ${vaga.titulo}`);
+  };
 
   const vagasFiltradas = vagasMock.filter((v) => {
     const matchCategoria = filtro === "Todos" || v.categoria === filtro;
@@ -108,7 +123,7 @@ const [filtro, setFiltro] = useState("Todos");
                   </div>
                 </div>
 
-                <Button variant="hero" className="w-full" size="sm">
+<Button variant="hero" className="w-full" size="sm" onClick={() => handleContratar(vaga)}>
                   Contratar
                 </Button>
 

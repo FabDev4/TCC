@@ -1,13 +1,13 @@
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useLocation } from "react-router-dom";
 import { motion } from "framer-motion";
-import { Briefcase, Mail, Lock, User, ArrowLeft } from "lucide-react";
+import { Briefcase, Mail, Lock, User, ArrowLeft, Wrench, Building2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { toast } from "@/components/ui/sonner";
 import { useAuth } from "@/auth/AuthContext";
 
-const API_URL = "/login";
+const API_URL = "/auth";
 
 const Login = () => {
   const [isLogin, setIsLogin] = useState(true);
@@ -15,9 +15,11 @@ const Login = () => {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  const [tipo, setTipo] = useState<"trabalhador" | "empresa">("trabalhador");
   const [loading, setLoading] = useState(false);
   const { login } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
 
   const resetForm = () => {
     setName("");
@@ -54,7 +56,7 @@ const Login = () => {
       const endpoint = isLogin ? `${API_URL}/` : `${API_URL}/cadastro`;
       const body = isLogin
         ? { email, password }
-        : { name, email, password };
+        : { name, email, password, tipo };
 
       const res = await fetch(endpoint, {
         method: "POST",
@@ -74,7 +76,9 @@ const Login = () => {
         // Login: guarda token e dados do usuário
         login(data.token, data.user);
         toast.success("Login realizado com sucesso!");
-        navigate("/");
+        // Redireciona para a página que o usuário tentou acessar (se houver)
+        const from = (location.state as { from?: string } | null)?.from;
+        navigate(from || "/user");
       } else {
         // Cadastro: muda para a aba de login
         toast.success("Conta criada! Faça login para continuar.");
@@ -159,6 +163,38 @@ const Login = () => {
                     onChange={(e) => setName(e.target.value)}
                   />
                 </div>
+
+                <div className="mt-4">
+                  <p className="text-sm font-medium text-foreground mb-2">
+                    Sou um(a):
+                  </p>
+                  <div className="grid grid-cols-2 gap-3">
+                    <button
+                      type="button"
+                      onClick={() => setTipo("trabalhador")}
+                      className={`flex flex-col items-center gap-2 p-4 rounded-xl border-2 transition-all ${
+                        tipo === "trabalhador"
+                          ? "border-emerald bg-emerald/10 text-emerald shadow-sm"
+                          : "border-border bg-background text-muted-foreground hover:border-emerald/40"
+                      }`}
+                    >
+                      <Wrench className="w-6 h-6" />
+                      <span className="text-sm font-medium">Trabalhador</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setTipo("empresa")}
+                      className={`flex flex-col items-center gap-2 p-4 rounded-xl border-2 transition-all ${
+                        tipo === "empresa"
+                          ? "border-emerald bg-emerald/10 text-emerald shadow-sm"
+                          : "border-border bg-background text-muted-foreground hover:border-emerald/40"
+                      }`}
+                    >
+                      <Building2 className="w-6 h-6" />
+                      <span className="text-sm font-medium">Empresa/Cliente</span>
+                    </button>
+                  </div>
+                </div>
               </motion.div>
             )}
 
@@ -220,7 +256,9 @@ const Login = () => {
           {isLogin && (
             <p className="text-center text-sm text-muted-foreground mt-4">
               Esqueceu a senha?{" "}
-              <button className="text-emerald hover:underline">Recuperar</button>
+              <Link to="/recuperar" className="text-emerald hover:underline">
+                Recuperar
+              </Link>
             </p>
           )}
         </div>

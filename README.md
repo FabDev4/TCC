@@ -1,101 +1,162 @@
 # Bicando Bicos
 
-> Projeto de TCC — Plataforma de trabalhos rápidos (bicos).
-> Este documento lista os **erros encontrados** e como **fazer o login e o cadastro funcionarem**.
+> Plataforma de trabalhos rápidos (bicos) — Projeto de TCC em Desenvolvimento de Sistemas (ETEC).
+
+O **Bicando Bicos** conecta pessoas que buscam trabalhos de curto prazo com quem precisa de
+serviços rápidos. A plataforma permite cadastro de **trabalhadores** e **empresas/clientes**,
+gestão de perfil com foto, controle de visibilidade pública e uma vitrine de profissionais.
 
 ---
 
-## 🔍 Diagnóstico Final (após correções)
+## 🧱 Arquitetura
 
-### Backend (`backend/`)
+| Camada | Tecnologia | Porta |
+|--------|-----------|-------|
+| Backend | Node.js + Express 5 + Mongoose | `3000` |
+| Frontend | React 18 + Vite + TypeScript + Tailwind + shadcn/ui | `8080` |
+| Banco de dados | MongoDB (Atlas) | — |
 
-**Erros encontrados e corrigidos:**
-
-1. **`nodemon` não estava instalado** ✅
-   - O script `start` usa `nodemon`, mas o pacote não estava no `package.json`.
-   - **Causa do "Não foi possível conectar ao servidor":** o `npm run dev` do backend falhava e o servidor não subia.
-   - **Correção:** instalado `nodemon` como devDependency.
-
-2. **Rota de login inexistente** ✅
-   - Existia apenas `POST /cadastro`. A rota de login estava como `POST /login/login`, mas deveria ser `POST /login`.
-   - **Correção:** alterado para `router.post('/')`, então `POST /login` autentica o usuário.
-
-3. **Senha salva em texto puro** ✅
-   - Agora usa `bcryptjs` para gerar hash antes de salvar.
-   - **Testado:** cadastro e login funcionam com senha criptografada.
-
-4. **Falta de CORS** ✅
-   - Adicionado `app.use(cors())` no `server.js`.
-
-5. **Bug de variável `erros` → `errors`** ✅
-   - O código usava `erros.push(...)` com variável inexistente. Corrigido.
-
-6. **`res.redirect` inadequado** ✅
-   - Removido; agora retorna JSON.
-
-7. **Validação de e-mail e senha** ✅
-   - Adicionada validação de e-mail (formato) e duplicidade; senha exige 8+ caracteres com maiúscula, minúscula e número.
-
-### Frontend (`frontend/`)
-
-**Erros encontrados e corrigidos:**
-
-8. **Login não funciona** ✅
-   - `Login.tsx` agora tem inputs controlados, chamada `fetch` ao backend, estados de loading/erro e integração com `AuthContext`.
-
-9. **`AuthContext` estava incompleto** ✅
-   - Agora armazena **token** e **dados do usuário** no `localStorage`.
-
-10. **Proxy no Vite** ✅
-    - Adicionado proxy `/login` → `http://localhost:3000` no `vite.config.ts`.
-
-11. **`App.tsx`** ✅
-    - Adicionado `ThemeProvider` (necessário para o Toaster).
-
-12. **Código morto em `Vagas.tsx`** ✅
-    - Removidos `useNavigate` e `useAuth` não utilizados.
-
-### Configurações / Geral
-
-13. **`package.json` da raiz** ✅
-    - Script `start` corrigido para `node backend/src/server.js`.
-
-14. **`.env`** ✅
-    - Contém `PORT`, `MONGO_URL` (banco `TCC` nomeado para não confundir com outros projetos), `SENHA` e `USER`.
+A comunicação entre frontend e backend usa o **proxy do Vite** nas rotas `/auth` e `/uploads`.
 
 ---
 
-## ✅ Endpoints da API
+## 📂 Estrutura do projeto
 
-| Método | Rota | Descrição |
-|--------|------|-----------|
-| `POST` | `/login/cadastro` | Cria usuário (senha com hash bcrypt) |
-| `POST` | `/login` | Autentica e retorna `{ token, user }` |
+```
+TCC/
+├── backend/                 # API (Express)
+│   ├── src/
+│   │   ├── server.js        # inicialização, CORS, banco, serve /uploads
+│   │   ├── middleware/auth.js   # validação de token JWT
+│   │   ├── models/User.js       # schema do usuário (Mongoose)
+│   │   └── routes/users.js      # todas as rotas de autenticação/usuário
+│   ├── test/testMongo.js    # teste de conexão com o MongoDB
+│   └── uploads/             # fotos de perfil enviadas
+├── frontend/                # aplicação web (React + Vite)
+│   └── src/
+│       ├── App.tsx          # rotas da aplicação
+│       ├── auth/AuthContext.tsx   # contexto de autenticação
+│       ├── components/      # Navbar, ProtectedRoute, UI (shadcn)
+│       ├── pages/           # Index, Login, User, Vagas, Sobre, Trabalhadores, NotFound
+│       └── assets/          # imagens e padrões
+├── test/ paginas/ Projeto/  # protótipos/versões antigas (HTML/CSS) — não fazem parte do app
+├── README.md
+└── documento.md             # documentação técnica (normas ABNT)
+```
+
+---
+
+## 🔐 Autenticação
+
+- **JWT** (JSON Web Token) com validade de 7 dias.
+- O token é enviado no header `Authorization: Bearer <token>`.
+- O `AuthContext` guarda **token** e **dados do usuário** no `localStorage`.
+- Rotas protegidas usam o componente `ProtectedRoute` (redireciona para `/login`).
+
+---
+
+## ✅ Endpoints da API (montados em `/auth`)
+
+| Método | Rota | Descrição | Protegida |
+|--------|------|-----------|-----------|
+| `POST` | `/auth/cadastro` | Cria usuário (senha com hash bcrypt) | ❌ |
+| `POST` | `/auth/` | Login — retorna `{ token, user }` | ❌ |
+| `GET` | `/auth/me` | Dados do usuário logado | ✅ |
+| `GET` | `/auth/users` | Trabalhadores com `perfilPublico: true` | ❌ |
+| `GET` | `/auth/users/all` | Todos os usuários | ✅ |
+| `PUT` | `/auth/update/:id` | Editar perfil (nome/email/senha/tipo/visibilidade) | ✅ |
+| `POST` | `/auth/upload/:id` | Upload de foto de perfil (multer, máx. 5MB) | ✅ |
+| `DELETE` | `/auth/delete/:id` | Deletar usuário | ✅ |
+
+### Formato de resposta do login
+
+```json
+{
+  "message": "Login realizado com sucesso",
+  "token": "<jwt>",
+  "user": {
+    "id": "…",
+    "name": "…",
+    "email": "…",
+    "avatar": "…",
+    "tipo": "trabalhador | empresa",
+    "perfilPublico": true
+  }
+}
+```
+
+---
+
+## 🗂️ Modelo de dados — Usuário (`User`)
+
+| Campo | Tipo | Descrição |
+|-------|------|-----------|
+| `name` | String (obrigatório) | Nome completo |
+| `email` | String (único, obrigatório) | E-mail de acesso |
+| `password` | String (obrigatório) | Senha com hash bcrypt |
+| `avatar` | String | Caminho da foto de perfil (`/uploads/...`) |
+| `isAdmin` | Boolean | Indica acesso administrativo |
+| `row` | Boolean | `true` = trabalhador, `false` = cliente/empresa |
+| `tipo` | Enum | `"trabalhador"` ou `"empresa"` |
+| `perfilPublico` | Boolean | Se aparece na página de Trabalhadores |
+| `avaliation` | Number | Avaliação média |
+| `createdAt` / `updatedAt` | Date | Timestamps automáticos |
+
+---
+
+## 🖥️ Páginas / Rotas do frontend
+
+| Rota | Página | Acesso |
+|------|--------|--------|
+| `/` | Index (home) | Público |
+| `/login` | Entrar / Cadastrar | Público |
+| `/user` | Área do usuário | **Protegida** |
+| `/vagas` | Bicos disponíveis | Público |
+| `/sobre` | Sobre o projeto | Público |
+| `/trabalhadores` | Vitrine de profissionais | Público |
+| `*` | 404 — Não encontrado | Público |
 
 ---
 
 ## 🚀 Como executar
 
-### Backend
+### Requisitos
+- Node.js (18+)
+- Conta MongoDB Atlas e a string de conexão no `.env`
+
+### 1. Backend (`http://localhost:3000`)
 ```bash
 cd backend
 npm install
-npm run dev   # roda em http://localhost:3000
+npm run dev
 ```
 
-### Frontend
+### 2. Frontend (`http://localhost:8080`)
 ```bash
 cd frontend
 npm install
-npm run dev   # roda em http://localhost:8080
+npm run dev
 ```
 
-Acesse `http://localhost:8080/login` para testar cadastro e login.
+Acesse **http://localhost:8080** e teste o cadastro/login em **http://localhost:8080/login**.
+
+> O arquivo `.env` (na raiz ou em `backend/.env`) contém `PORT`, `MONGO_URL`, `SENHA` e `USER`.
+> **Não versione o `.env`** — ele já está no `.gitignore`.
 
 ---
 
-## ⚠️ pendências / observações
+## 🔒 Segurança
 
-- **Conteúdo inapropriado em `pages/Sobre.tsx`**: o integrante "Nattan Medeiros" tem `papel: "Gogoboy"` e `bio: "Rebola de ladinho para os crias, vestido de stripper."` — **deve ser corrigido** antes da entrega do TCC.
-- **Usuário de teste criado no banco**: `teste@diagnostico.com` (para fins de diagnóstico). Pode ser removido usando o MongoDB Atlas ou ignorado.
-- O `.env` contém a senha do MongoDB Atlas (**não enviar ao GitHub** — já está no `.gitignore`).
+- Senhas **não** são armazenadas em texto puro — usam `bcryptjs`.
+- Requisições protegidas validam o token JWT.
+- Upload limita o tamanho a **5MB** e aceita apenas `jpeg/jpg/png/gif/webp`.
+- O usuário só pode editar/enviar foto do **próprio perfil**.
+
+---
+
+## ⚠️ Observações
+
+- **Usuário de teste no banco:** `teste@diagnostico.com` (pode ser removido no MongoDB Atlas).
+- A página **Vagas** ainda usa dados mock — CRUD de vagas no backend é uma evolução futura.
+- As pastas `test/`, `paginas/` e `Projeto/` contêm protótipos antigos e não fazem parte do app atual.
+- A documentação técnica segue em **`documento.md`** (normas ABNT), voltada à integração de documentação.

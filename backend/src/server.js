@@ -1,8 +1,13 @@
 import express from 'express';
 import mongoose from 'mongoose';
 import cors from 'cors';
+import path from 'path';
+import { fileURLToPath } from 'url';
 import 'dotenv/config';
 import users from './routes/users.js'
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
 
 const app = express();
 
@@ -19,6 +24,8 @@ const MONGOURL = process.env.MONGO_URL;
         app.use(express.urlencoded({ extended: true }));
         app.use(express.json());
 
+    // Serve arquivos estáticos (fotos de perfil) da pasta uploads
+        app.use('/uploads', express.static(path.join(__dirname, '../uploads')));
 
 // Rotas (você vai conseguir ver o código das rotas nos arquivos na pasta routes)
     app.use('/auth', users);

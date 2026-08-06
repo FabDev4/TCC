@@ -17,13 +17,26 @@ const userSchema = new Schema({
         type: String,
         required: true
     },
+    avatar: {
+        type: String,
+        default: ""
+    },
     isAdmin: {
         type: Boolean,
         default: false
     },
-    row: { // Cargo (trabalhador ou cliente)
+row: { // Cargo (trabalhador ou cliente)
         type: Boolean,
         default: false // trabalhadores são true, clientes são false
+    },
+    tipo: { // Tipo de perfil: "trabalhador" ou "empresa"
+        type: String,
+        enum: ['trabalhador', 'empresa'],
+        default: 'trabalhador'
+    },
+    perfilPublico: { // Se o perfil aparece na página de trabalhadores
+        type: Boolean,
+        default: true
     },
     avaliation: {
         type: Number,

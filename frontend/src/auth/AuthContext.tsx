@@ -1,4 +1,4 @@
-import React, {
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     import React, {
   createContext,
   useCallback,
   useContext,
@@ -11,6 +11,9 @@ export type User = {
   id: string;
   name: string;
   email: string;
+  avatar?: string;
+  tipo?: "trabalhador" | "empresa";
+  perfilPublico?: boolean;
 };
 
 type AuthContextValue = {
@@ -19,6 +22,7 @@ type AuthContextValue = {
   token: string | null;
   login: (token: string, user: User) => void;
   logout: () => void;
+  updateUser: (user: User) => void;
 };
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
@@ -100,9 +104,18 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     }
   }, []);
 
+  const updateUser = useCallback((newUser: User) => {
+    setUser(newUser);
+    try {
+      localStorage.setItem(USER_KEY, JSON.stringify(newUser));
+    } catch {
+      // ignora
+    }
+  }, []);
+
   const value = useMemo<AuthContextValue>(
-    () => ({ logado, user, token, login, logout }),
-    [logado, user, token, login, logout]
+    () => ({ logado, user, token, login, logout, updateUser }),
+    [logado, user, token, login, logout, updateUser]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

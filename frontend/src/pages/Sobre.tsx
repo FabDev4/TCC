@@ -8,7 +8,7 @@ const criadores = [
   { nome: "João Pedro", papel: "Desenvolvedor Back-end", bio: "Integração da parte Gráfica com a funcional." },
   { nome: "Kauã Alexandre", papel: "Desenvolvedor Back-end", bio: "Integração da parte Gráfica com a funcional." },
   { nome: "Anne Cristini", papel: "Documentação técnica", bio: "Analisa e documenta a parte técnica/teórica do projeto." },
-  { nome: "Nattan Medeiros", papel: "Gogoboy", bio: "Rebola GOSTOSO de ladinho para os crias, vestido de stripper ou pelado." }
+{ nome: "Nattan Medeiros", papel: "Pesquisador de campo e Documentação", bio: "Realiza pesquisa de campo e contribui com a documentação e o desenvolvimento do artigo científico do projeto." }
 ];
 
 const valores = [

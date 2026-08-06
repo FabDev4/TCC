@@ -11,8 +11,12 @@ export default defineConfig(({ mode }) => ({
     hmr: {
       overlay: false,
     },
-    proxy: {
-      "/login": {
+proxy: {
+      "/auth": {
+        target: "http://localhost:3000",
+        changeOrigin: true,
+      },
+      "/uploads": {
         target: "http://localhost:3000",
         changeOrigin: true,
       },

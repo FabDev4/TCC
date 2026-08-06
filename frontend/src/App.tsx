@@ -6,9 +6,12 @@ import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import Index from "./pages/Index.tsx";
 import Login from "./pages/Login.tsx";
+import User from "./pages/User.tsx";
 import Vagas from "./pages/Vagas.tsx";
 import Sobre from "./pages/Sobre.tsx";
+import Trabalhadores from "./pages/Trabalhadores.tsx";
 import NotFound from "./pages/NotFound.tsx";
+import ProtectedRoute from "./components/ProtectedRoute";
 import { AuthProvider } from "./auth/AuthContext";
 
 const queryClient = new QueryClient();
@@ -24,16 +27,24 @@ const App = () => (
             <Routes>
               <Route path="/" element={<Index />} />
               <Route path="/login" element={<Login />} />
-              <Route path="/vagas" element={<Vagas />} />
+<Route
+                path="/user"
+                element={
+                  <ProtectedRoute>
+                    <User />
+                  </ProtectedRoute>
+                }
+              />
+<Route path="/vagas" element={<Vagas />} />
               <Route path="/sobre" element={<Sobre />} />
+              <Route path="/trabalhadores" element={<Trabalhadores />} />
               <Route path="*" element={<NotFound />} />
             </Routes>
           </BrowserRouter>
         </AuthProvider>
-        </TooltipProvider>
-      </ThemeProvider>
+      </TooltipProvider>
+    </ThemeProvider>
   </QueryClientProvider>
 );
 
 export default App;
-
