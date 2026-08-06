@@ -39,7 +39,6 @@ TCC/
 │       ├── components/      # Navbar, ProtectedRoute, UI (shadcn)
 │       ├── pages/           # Index, Login, User, Vagas, Sobre, Trabalhadores, NotFound
 │       └── assets/          # imagens e padrões
-├── test/ paginas/ Projeto/  # protótipos/versões antigas (HTML/CSS) — não fazem parte do app
 ├── README.md
 └── documento.md             # documentação técnica (normas ABNT)
 ```
@@ -156,7 +155,5 @@ Acesse **http://localhost:8080** e teste o cadastro/login em **http://localhost:
 
 ## ⚠️ Observações
 
-- **Usuário de teste no banco:** `teste@diagnostico.com` (pode ser removido no MongoDB Atlas).
 - A página **Vagas** ainda usa dados mock — CRUD de vagas no backend é uma evolução futura.
-- As pastas `test/`, `paginas/` e `Projeto/` contêm protótipos antigos e não fazem parte do app atual.
 - A documentação técnica segue em **`documento.md`** (normas ABNT), voltada à integração de documentação.
