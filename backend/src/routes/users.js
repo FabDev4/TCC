@@ -192,7 +192,7 @@ router.delete('/delete/:id', authMiddleware, async (req, res) => {
 
 router.put('/update/:id', authMiddleware, async (req, res) => {
     const id = req.params.id;
-    const { name, email, password, tipo, perfilPublico } = req.body;
+    const { name, email, password, tipo, perfilPublico, bio, contato } = req.body;
 
     try {
         // Segurança: apenas o próprio usuário logado pode editar o próprio perfil
@@ -202,6 +202,12 @@ router.put('/update/:id', authMiddleware, async (req, res) => {
 
         // Se uma nova senha for fornecida, criptografa antes de salvar
 let updateData = { name, email };
+        if (typeof bio === 'string') {
+            updateData.bio = bio;
+        }
+        if (typeof contato === 'string') {
+            updateData.contato = contato;
+        }
         if (tipo === 'trabalhador' || tipo === 'empresa') {
             updateData.tipo = tipo;
             updateData.row = tipo === 'trabalhador';

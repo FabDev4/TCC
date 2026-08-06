@@ -42,6 +42,14 @@ row: { // Cargo (trabalhador ou cliente)
         type: Number,
         default: 0
     },
+    bio: { // Descrição do perfil
+        type: String,
+        default: ""
+    },
+    contato: { // Forma de contato preferida (número ou e-mail)
+        type: String,
+        default: ""
+    },
     createdAt: {
         type: Date,
         default: Date.now

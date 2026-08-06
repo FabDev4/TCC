@@ -11,6 +11,7 @@ type Trabalhador = {
   email: string;
   avatar?: string;
   row?: boolean;
+  tipo?: string;
   avaliation?: number;
 };
 
@@ -37,8 +38,11 @@ const Trabalhadores = () => {
     carregar();
   }, []);
 
-  const filtrados = trabalhadores.filter((t) =>
-    t.name.toLowerCase().includes(busca.toLowerCase())
+// Mostra apenas trabalhadores (empresas/clientes não aparecem na vitrine)
+  const filtrados = trabalhadores.filter(
+    (t) =>
+      t.tipo !== "empresa" &&
+      t.name.toLowerCase().includes(busca.toLowerCase())
   );
 
   return (

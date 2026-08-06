@@ -14,6 +14,8 @@ export type User = {
   avatar?: string;
   tipo?: "trabalhador" | "empresa";
   perfilPublico?: boolean;
+  bio?: string;
+  contato?: string;
 };
 
 type AuthContextValue = {

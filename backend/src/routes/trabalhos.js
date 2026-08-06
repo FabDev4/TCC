@@ -1,0 +1,111 @@
+import express from "express";
+import Trabalho from '../models/Trabalho.js';
+import { authMiddleware } from '../middleware/auth.js';
+
+const router = express.Router();
+
+// Rota protegida: cria um novo trabalho (apenas empresa/cliente logado)
+router.post('/', authMiddleware, async (req, res) => {
+    const { titulo, descricao, requisitos, categoria, local, valor, urgente, dataHora } = req.body;
+
+    try {
+        if (!titulo || !titulo.trim()) {
+            return res.status(400).json({ message: 'Informe um título para o trabalho' });
+        }
+        if (!descricao || !descricao.trim()) {
+            return res.status(400).json({ message: 'Informe uma descrição para o trabalho' });
+        }
+
+        const novoTrabalho = new Trabalho({
+            titulo: titulo.trim(),
+            descricao: descricao.trim(),
+            requisitos: requisitos || "",
+            categoria: categoria || "Outros",
+            local: local || "",
+            valor: valor || "",
+            urgente: typeof urgente === 'boolean' ? urgente : false,
+            dataHora: dataHora || "",
+            publicante: req.user.id
+        });
+
+        const salvo = await novoTrabalho.save();
+        return res.status(201).json({ message: 'Trabalho criado com sucesso', trabalho: salvo });
+    } catch (err) {
+        console.log("Houve um erro ao criar o trabalho", err);
+        return res.status(400).json({ message: 'Erro ao criar trabalho', error: String(err) });
+    }
+});
+
+// Rota pública: lista todos os trabalhos abertos (com dados do publicante)
+router.get('/', async (req, res) => {
+    try {
+        const trabalhos = await Trabalho.find({ status: 'aberto' })
+            .sort({ createdAt: -1 })
+            .populate('publicante', 'name avatar bio contato tipo')
+            .lean();
+        res.status(200).json(trabalhos);
+    } catch (err) {
+        console.log("Houve um erro ao buscar trabalhos", err);
+        return res.status(400).json({ message: 'Erro ao buscar trabalhos', error: String(err) });
+    }
+});
+
+// Rota protegida: lista os trabalhos publicados pelo usuário logado (histórico)
+router.get('/meus', authMiddleware, async (req, res) => {
+    try {
+        const trabalhos = await Trabalho.find({ publicante: req.user.id })
+            .sort({ createdAt: -1 })
+            .populate('candidatos', 'name avatar bio contato')
+            .lean();
+        res.status(200).json(trabalhos);
+    } catch (err) {
+        console.log("Houve um erro ao buscar os trabalhos do usuário", err);
+        return res.status(400).json({ message: 'Erro ao buscar trabalhos', error: String(err) });
+    }
+});
+
+// Rota protegida: deleta um trabalho (apenas o dono)
+router.delete('/:id', authMiddleware, async (req, res) => {
+    const id = req.params.id;
+    try {
+        const trabalho = await Trabalho.findById(id);
+        if (!trabalho) {
+            return res.status(404).json({ message: 'Trabalho não encontrado' });
+        }
+        // Segurança: apenas quem criou pode deletar
+        if (trabalho.publicante.toString() !== req.user.id) {
+            return res.status(403).json({ message: 'Você não tem permissão para deletar este trabalho' });
+        }
+        await Trabalho.findByIdAndDelete(id);
+        res.status(200).json({ message: 'Trabalho deletado com sucesso' });
+    } catch (err) {
+        console.log("Houve um erro ao deletar o trabalho", err);
+        return res.status(400).json({ message: 'Erro ao deletar trabalho', error: String(err) });
+    }
+});
+
+// Rota protegida: trabalhador se candidata a um trabalho
+router.post('/:id/candidatar', authMiddleware, async (req, res) => {
+    const id = req.params.id;
+    try {
+        const trabalho = await Trabalho.findById(id);
+        if (!trabalho) {
+            return res.status(404).json({ message: 'Trabalho não encontrado' });
+        }
+        if (trabalho.publicante.toString() === req.user.id) {
+            return res.status(400).json({ message: 'Você não pode se candidatar ao seu próprio trabalho' });
+        }
+        if (trabalho.candidatos.some(c => c.toString() === req.user.id)) {
+            return res.status(400).json({ message: 'Você já se candidatou a este trabalho' });
+        }
+
+        trabalho.candidatos.push(req.user.id);
+        await trabalho.save();
+        res.status(200).json({ message: 'Inscrição realizada com sucesso!' });
+    } catch (err) {
+        console.log("Houve um erro ao se candidatar", err);
+        return res.status(400).json({ message: 'Erro ao se candidatar', error: String(err) });
+    }
+});
+
+export default router;
