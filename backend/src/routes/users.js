@@ -179,6 +179,47 @@ return res.json({
     }
 });
 
+// Rota de upload da foto de perfil (apenas o próprio usuário)
+router.post('/upload/:id', authMiddleware, upload.single('avatar'), async (req, res) => {
+    const id = req.params.id;
+
+    try {
+        // Segurança: apenas o próprio usuário pode enviar a própria foto
+        if (req.user.id !== id) {
+            return res.status(403).json({ message: 'Você não tem permissão para alterar este usuário' });
+        }
+
+        if (!req.file) {
+            return res.status(400).json({ message: 'Nenhuma imagem enviada' });
+        }
+
+        const avatarPath = `/uploads/${req.file.filename}`;
+        const updatedUser = await User.findByIdAndUpdate(id, { avatar: avatarPath }, { new: true });
+        if (!updatedUser) {
+            return res.status(404).json({ message: 'Usuário não encontrado' });
+        }
+
+        const { password: hash, ...safeUser } = updatedUser.toObject();
+        res.status(200).json({ message: 'Foto de perfil atualizada com sucesso', user: safeUser });
+    } catch (err) {
+        console.log("Houve um erro ao enviar a foto", err);
+        return res.status(400).json({ message: err.message || 'Erro ao enviar foto', error: String(err) });
+    }
+});
+
+// Cria uma tag de trabalho no perfil do trablhador 
+router.post('/createJobTag/:id', authMiddleware(), async (req, res) => {
+    const { jobTags } = req.body
+    const id = req.params.id
+
+    await User.findByIdAndUpdate(
+      req.params.id,
+      { $addToSet: { jobTags: { $each: jobTags } } },
+      { new: true }
+    );
+    
+})
+
 router.delete('/delete/:id', authMiddleware, async (req, res) => {
     const id = req.params.id;
     try {
@@ -235,32 +276,5 @@ let updateData = { name, email };
     }
 })
 
-// Rota de upload da foto de perfil (apenas o próprio usuário)
-router.post('/upload/:id', authMiddleware, upload.single('avatar'), async (req, res) => {
-    const id = req.params.id;
-
-    try {
-        // Segurança: apenas o próprio usuário pode enviar a própria foto
-        if (req.user.id !== id) {
-            return res.status(403).json({ message: 'Você não tem permissão para alterar este usuário' });
-        }
-
-        if (!req.file) {
-            return res.status(400).json({ message: 'Nenhuma imagem enviada' });
-        }
-
-        const avatarPath = `/uploads/${req.file.filename}`;
-        const updatedUser = await User.findByIdAndUpdate(id, { avatar: avatarPath }, { new: true });
-        if (!updatedUser) {
-            return res.status(404).json({ message: 'Usuário não encontrado' });
-        }
-
-        const { password: hash, ...safeUser } = updatedUser.toObject();
-        res.status(200).json({ message: 'Foto de perfil atualizada com sucesso', user: safeUser });
-    } catch (err) {
-        console.log("Houve um erro ao enviar a foto", err);
-        return res.status(400).json({ message: err.message || 'Erro ao enviar foto', error: String(err) });
-    }
-})
 
 export default router;
