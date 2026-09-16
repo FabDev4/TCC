@@ -29,6 +29,11 @@ const userSchema = new Schema({
         type: Boolean,
         default: false // trabalhadores são true, clientes são false
     },
+    tipo: { // Tipo de perfil escolhido no cadastro
+        type: String,
+        enum: ['trabalhador', 'empresa'],
+        default: 'trabalhador'
+    },
     perfilPublico: { // Se o perfil aparece na página de trabalhadores
         type: Boolean,
         default: true
@@ -41,12 +46,22 @@ const userSchema = new Schema({
         type: String,
         default: ""
     },
-    jobTags: {
-        type: [String],
-        price: {
-            type: Number,
-            required: true
-        },
+    contato: { // Forma de contato preferida (telefone/WhatsApp ou e-mail)
+        type: String,
+        default: ""
+    },
+    jobTags: { // Serviços que o trabalhador oferece, cada um com um preço
+        type: [{
+            tag: {
+                type: String,
+                required: true,
+                trim: true
+            },
+            price: {
+                type: Number,
+                required: true
+            }
+        }],
         default: []
     },
     createdAt: {

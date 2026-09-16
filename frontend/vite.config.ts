@@ -20,6 +20,10 @@ proxy: {
         target: "http://localhost:3000",
         changeOrigin: true,
       },
+      "/trabalhos": {
+        target: "http://localhost:3000",
+        changeOrigin: true,
+      },
     },
   },
   plugins: [react(), mode === "development" && componentTagger()].filter(Boolean),

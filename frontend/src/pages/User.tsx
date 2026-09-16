@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import {
@@ -14,26 +14,9 @@ import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { toast } from "@/components/ui/sonner";
 import { Switch } from "@/components/ui/switch";
 import Navbar from "@/components/Navbar";
+import CriarTrabalhoDialog from "@/components/CriarTrabalhoDialog";
 import { useAuth } from "@/auth/AuthContext";
-
-type Trabalho = {
-  _id: string;
-  titulo: string;
-  descricao: string;
-  requisitos?: string;
-  categoria?: string;
-  local?: string;
-  valor?: string;
-  urgente?: boolean;
-  dataHora?: string;
-  status?: string;
-  candidatos?: Array<{ _id: string; name: string; avatar?: string; contato?: string; bio?: string }>;
-  createdAt?: string;
-};
-
-const categorias = [
-  "Construção", "Eventos", "Montagem", "Limpeza", "Elétrica", "Animais", "Informática", "Outros",
-];
+import type { Trabalho } from "@/lib/trabalhos";
 
 const User = () => {
   const { user, logado, logout, token, updateUser } = useAuth();
@@ -57,20 +40,7 @@ const User = () => {
   const [trabalhos, setTrabalhos] = useState<Trabalho[]>([]);
   const [carregandoTrabalhos, setCarregandoTrabalhos] = useState(false);
   const [mostrarCriar, setMostrarCriar] = useState(false);
-  const [criando, setCriando] = useState(false);
   const [expanded, setExpanded] = useState<string | null>(null);
-
-  // Formulário de novo trabalho
-  const [form, setForm] = useState({
-    titulo: "",
-    descricao: "",
-    requisitos: "",
-    categoria: "Outros",
-    local: "",
-    valor: "",
-    urgente: false,
-    dataHora: "",
-  });
 
   const usuarioCorrente = useRef(user);
   usuarioCorrente.current = user;
@@ -113,24 +83,26 @@ const User = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [logado, token, updateUser]);
 
-  // Carrega os trabalhos do usuário (empresa)
+  // Carrega os trabalhos do usuário (empresa) — reaproveitada após criar um novo trabalho no modal
+  const carregarTrabalhos = useCallback(async () => {
+    if (!token) return;
+    setCarregandoTrabalhos(true);
+    try {
+      const res = await fetch("/trabalhos/meus", {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!res.ok) return;
+      const data = await res.json();
+      setTrabalhos(Array.isArray(data) ? data : []);
+    } catch (err) {
+      console.error("Erro ao carregar trabalhos:", err);
+    } finally {
+      setCarregandoTrabalhos(false);
+    }
+  }, [token]);
+
   useEffect(() => {
     if (!logado || !token || !ehEmpresa) return;
-    const carregarTrabalhos = async () => {
-      setCarregandoTrabalhos(true);
-      try {
-        const res = await fetch("/trabalhos/meus", {
-          headers: { Authorization: `Bearer ${token}` },
-        });
-        if (!res.ok) return;
-        const data = await res.json();
-        setTrabalhos(Array.isArray(data) ? data : []);
-      } catch (err) {
-        console.error("Erro ao carregar trabalhos:", err);
-      } finally {
-        setCarregandoTrabalhos(false);
-      }
-    };
     carregarTrabalhos();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [logado, token, ehEmpresa]);
@@ -273,41 +245,6 @@ const User = () => {
       toast.error("Não foi possível conectar ao servidor");
     } finally {
       setSalvandoBio(false);
-    }
-  };
-
-  const handleCriarTrabalho = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (criando) return;
-    if (!form.titulo.trim()) { toast.error("Informe um título para o trabalho"); return; }
-    if (!form.descricao.trim()) { toast.error("Informe uma descrição para o trabalho"); return; }
-
-    setCriando(true);
-    try {
-      const res = await fetch("/trabalhos", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-        body: JSON.stringify(form),
-      });
-      const data = await res.json();
-      if (!res.ok) { toast.error(data.message || "Erro ao criar trabalho"); return; }
-
-      toast.success("Trabalho criado com sucesso!");
-      setForm({ titulo: "", descricao: "", requisitos: "", categoria: "Outros", local: "", valor: "", urgente: false, dataHora: "" });
-      setMostrarCriar(false);
-      // recarrega a lista
-      const res2 = await fetch("/trabalhos/meus", {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      if (res2.ok) {
-        const lista = await res2.json();
-        setTrabalhos(Array.isArray(lista) ? lista : []);
-      }
-    } catch (err) {
-      console.error(err);
-      toast.error("Não foi possível conectar ao servidor");
-    } finally {
-      setCriando(false);
     }
   };
 
@@ -592,71 +529,20 @@ const User = () => {
                     </p>
                   </div>
                 </div>
-                <Button variant="hero" onClick={() => setMostrarCriar(!mostrarCriar)} className="gap-2">
-                  {mostrarCriar ? (<><X className="w-4 h-4" /> Cancelar</>) : (<><Plus className="w-4 h-4" /> Criar Trabalho</>)}
+                <Button variant="hero" onClick={() => setMostrarCriar(true)} className="gap-2">
+                  <Plus className="w-4 h-4" /> Criar Trabalho
                 </Button>
               </div>
 
-              {/* Formulário criar trabalho */}
-              <AnimatePresence>
-                {mostrarCriar && (
-                  <motion.div
-                    initial={{ opacity: 0, height: 0 }}
-                    animate={{ opacity: 1, height: "auto" }}
-                    exit={{ opacity: 0, height: 0 }}
-                    className="overflow-hidden"
-                  >
-                    <form onSubmit={handleCriarTrabalho} className="space-y-4 border border-border rounded-xl p-6 bg-background/50 mb-8">
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        <div className="space-y-2">
-                          <Label htmlFor="titulo">Título *</Label>
-                          <Input id="titulo" value={form.titulo} onChange={(e) => setForm({ ...form, titulo: e.target.value })} placeholder="Ex.: Pintor Residencial" />
-                        </div>
-                        <div className="space-y-2">
-                          <Label htmlFor="categoria">Categoria</Label>
-                          <select
-                            id="categoria"
-                            className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-                            value={form.categoria}
-                            onChange={(e) => setForm({ ...form, categoria: e.target.value })}
-                          >
-                            {categorias.map((c) => <option key={c} value={c}>{c}</option>)}
-                          </select>
-                        </div>
-                        <div className="space-y-2 md:col-span-2">
-                          <Label htmlFor="descricao">Descrição *</Label>
-                          <Textarea id="descricao" value={form.descricao} onChange={(e) => setForm({ ...form, descricao: e.target.value })} placeholder="Descreva o trabalho que precisa" rows={3} />
-                        </div>
-                        <div className="space-y-2 md:col-span-2">
-                          <Label htmlFor="requisitos">Requisitos</Label>
-                          <Textarea id="requisitos" value={form.requisitos} onChange={(e) => setForm({ ...form, requisitos: e.target.value })} placeholder="O que o trabalhador precisa ter/saber" rows={2} />
-                        </div>
-                        <div className="space-y-2">
-                          <Label htmlFor="local">Localização</Label>
-                          <Input id="local" value={form.local} onChange={(e) => setForm({ ...form, local: e.target.value })} placeholder="Cidade, SP" />
-                        </div>
-                        <div className="space-y-2">
-                          <Label htmlFor="valor">Valor a ganhar</Label>
-                          <Input id="valor" value={form.valor} onChange={(e) => setForm({ ...form, valor: e.target.value })} placeholder="R$ 200" />
-                        </div>
-                        <div className="space-y-2">
-                          <Label htmlFor="dataHora">Dia e hora</Label>
-                          <Input id="dataHora" value={form.dataHora} onChange={(e) => setForm({ ...form, dataHora: e.target.value })} placeholder="Ex.: Sábado às 14h" />
-                        </div>
-                        <div className="flex items-center justify-between gap-4 md:col-span-2">
-                          <div className="flex items-center gap-2">
-                            <Switch checked={form.urgente} onCheckedChange={(v) => setForm({ ...form, urgente: v })} />
-                            <Label htmlFor="urgente">Marcar como urgente</Label>
-                          </div>
-                          <Button variant="hero" type="submit" disabled={criando}>
-                            {criando ? "Publicando..." : "Publicar Trabalho"}
-                          </Button>
-                        </div>
-                      </div>
-                    </form>
-                  </motion.div>
-                )}
-              </AnimatePresence>
+              {/* Modal de criação de trabalho */}
+              {token && (
+                <CriarTrabalhoDialog
+                  open={mostrarCriar}
+                  onOpenChange={setMostrarCriar}
+                  token={token}
+                  onCriado={carregarTrabalhos}
+                />
+              )}
 
               {/* Lista de trabalhos */}
               {carregandoTrabalhos ? (

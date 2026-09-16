@@ -12,6 +12,10 @@ dist
 dist-ssr
 *.local
 
+# Saída de testes (Playwright/Vitest) — prints e relatórios gerados a cada execução
+test-results
+playwright-report
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json

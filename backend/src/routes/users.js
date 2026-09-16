@@ -207,18 +207,51 @@ router.post('/upload/:id', authMiddleware, upload.single('avatar'), async (req, 
     }
 });
 
-// Cria uma tag de trabalho no perfil do trablhador 
-router.post('/createJobTag/:id', authMiddleware(), async (req, res) => {
-    const { jobTags } = req.body
-    const id = req.params.id
+// Cria uma ou mais tags de trabalho (serviço + preço) no perfil do trabalhador
+router.post('/createJobTag/:id', authMiddleware, async (req, res) => {
+    const id = req.params.id;
+    const { jobTags } = req.body;
 
-    await User.findByIdAndUpdate(
-      req.params.id,
-      { $addToSet: { jobTags: { $each: jobTags } } },
-      { new: true }
-    );
-    
-})
+    try {
+        // Segurança: apenas o próprio usuário logado pode editar suas tags
+        if (req.user.id !== id) {
+            return res.status(403).json({ message: 'Você não tem permissão para editar este usuário' });
+        }
+
+        // Aceita tanto um único objeto { tag, price } quanto uma lista deles
+        const lista = Array.isArray(jobTags) ? jobTags : [jobTags];
+
+        const errors = [];
+        const tagsValidas = lista.map((item) => {
+            const tag = typeof item?.tag === 'string' ? item.tag.trim() : '';
+            const price = Number(item?.price);
+
+            if (!tag) errors.push('Informe o nome do serviço (tag)');
+            if (!Number.isFinite(price) || price < 0) errors.push(`Preço inválido para "${tag || 'serviço'}"`);
+
+            return { tag, price };
+        });
+
+        if (errors.length > 0) {
+            return res.status(400).json({ errors });
+        }
+
+        const updatedUser = await User.findByIdAndUpdate(
+            id,
+            { $addToSet: { jobTags: { $each: tagsValidas } } },
+            { new: true }
+        );
+        if (!updatedUser) {
+            return res.status(404).json({ message: 'Usuário não encontrado' });
+        }
+
+        const { password, ...safeUser } = updatedUser.toObject();
+        return res.status(201).json({ message: 'Tag(s) de trabalho adicionada(s) com sucesso', user: safeUser });
+    } catch (err) {
+        console.log("Houve um erro ao criar a tag de trabalho", err);
+        return res.status(400).json({ message: 'Erro ao criar tag de trabalho', error: String(err) });
+    }
+});
 
 router.delete('/delete/:id', authMiddleware, async (req, res) => {
     const id = req.params.id;
