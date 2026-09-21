@@ -59,6 +59,7 @@ router.get('/meus', authMiddleware, async (req, res) => {
         const trabalhos = await Trabalho.find({ publicante: req.user.id })
             .sort({ createdAt: -1 })
             .populate('candidatos', 'name avatar bio contato')
+            .populate('contratado', 'name avatar')
             .lean();
         res.status(200).json(trabalhos);
     } catch (err) {
@@ -73,6 +74,7 @@ router.get('/candidaturas', authMiddleware, async (req, res) => {
         const trabalhos = await Trabalho.find({ candidatos: req.user.id })
             .sort({ createdAt: -1 })
             .populate('publicante', 'name avatar contato tipo')
+            .populate('contratado', 'name avatar')
             .lean();
         res.status(200).json(trabalhos);
     } catch (err) {
@@ -132,6 +134,49 @@ router.post('/:id/candidatar', authMiddleware, async (req, res) => {
     } catch (err) {
         console.log("Houve um erro ao se candidatar", err);
         return res.status(400).json({ message: 'Erro ao se candidatar', error: String(err) });
+    }
+});
+
+// Rota protegida: empresa contrata um dos candidatos do trabalho (fecha a vaga)
+router.post('/:id/contratar/:candidatoId', authMiddleware, async (req, res) => {
+    const { id, candidatoId } = req.params;
+    try {
+        const trabalho = await Trabalho.findById(id);
+        if (!trabalho) {
+            return res.status(404).json({ message: 'Trabalho não encontrado' });
+        }
+        // Segurança: só quem publicou o trabalho pode contratar
+        if (trabalho.publicante.toString() !== req.user.id) {
+            return res.status(403).json({ message: 'Você não tem permissão para contratar por este trabalho' });
+        }
+        if (trabalho.status === 'fechado') {
+            return res.status(400).json({ message: 'Este trabalho já está fechado' });
+        }
+        if (!trabalho.candidatos.some(c => c.toString() === candidatoId)) {
+            return res.status(400).json({ message: 'Esse usuário não é candidato deste trabalho' });
+        }
+
+        trabalho.contratado = candidatoId;
+        trabalho.status = 'fechado';
+        await trabalho.save();
+
+        // Notifica o candidato escolhido
+        const empresa = await User.findById(req.user.id).select('name').lean();
+        await Notificacao.create({
+            destinatario: candidatoId,
+            tipo: 'contratado',
+            mensagem: `${empresa?.name || 'Uma empresa'} te contratou para "${trabalho.titulo}"!`,
+            link: '/user'
+        });
+
+        const atualizado = await Trabalho.findById(id)
+            .populate('candidatos', 'name avatar bio contato')
+            .populate('contratado', 'name avatar')
+            .lean();
+        res.status(200).json({ message: 'Candidato contratado com sucesso!', trabalho: atualizado });
+    } catch (err) {
+        console.log("Houve um erro ao contratar o candidato", err);
+        return res.status(400).json({ message: 'Erro ao contratar candidato', error: String(err) });
     }
 });
 

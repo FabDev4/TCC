@@ -53,6 +53,13 @@ const trabalhoSchema = new Schema({
         type: String,
         enum: ['aberto', 'fechado'],
         default: 'aberto'
+    },
+    // Candidato escolhido pela empresa (só preenchido depois de contratar; sempre alguém que
+    // já estava em `candidatos`)
+    contratado: {
+        type: Schema.Types.ObjectId,
+        ref: 'User',
+        default: null
     }
 }, {
     timestamps: true

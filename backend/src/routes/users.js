@@ -3,6 +3,7 @@ import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import multer from "multer";
 import path from "path";
+import fs from "fs";
 import { fileURLToPath } from "url";
 import User from '../models/User.js';
 import { authMiddleware } from '../middleware/auth.js';
@@ -210,10 +211,22 @@ router.post('/upload/:id', authMiddleware, upload.single('avatar'), async (req, 
             return res.status(400).json({ message: 'Nenhuma imagem enviada' });
         }
 
+        // Guarda o caminho da foto atual antes de trocar, para poder apagá-la depois
+        const usuarioAntigo = await User.findById(id).select('avatar').lean();
+
         const avatarPath = `/uploads/${req.file.filename}`;
         const updatedUser = await User.findByIdAndUpdate(id, { avatar: avatarPath }, { new: true });
         if (!updatedUser) {
             return res.status(404).json({ message: 'Usuário não encontrado' });
+        }
+
+        // Remove a foto antiga do disco — sem isso, cada troca de foto deixava um arquivo
+        // órfão em backend/uploads/, gastando espaço à toa.
+        if (usuarioAntigo?.avatar && usuarioAntigo.avatar.startsWith('/uploads/')) {
+            const caminhoAntigo = path.join(__dirname, '../../uploads', path.basename(usuarioAntigo.avatar));
+            fs.unlink(caminhoAntigo, (err) => {
+                if (err && err.code !== 'ENOENT') console.log('Não foi possível remover a foto antiga', err);
+            });
         }
 
         const { password: hash, ...safeUser } = updatedUser.toObject();

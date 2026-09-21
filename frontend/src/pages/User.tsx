@@ -61,6 +61,9 @@ const User = () => {
   const [mostrarCriar, setMostrarCriar] = useState(false);
   const [expanded, setExpanded] = useState<string | null>(null);
   const [perfilSelecionado, setPerfilSelecionado] = useState<string | null>(null);
+  // Trabalho a partir do qual o perfil foi aberto — dá contexto pro botão "Contratar" no dialog
+  const [trabalhoContextoId, setTrabalhoContextoId] = useState<string | null>(null);
+  const [contratando, setContratando] = useState<string | null>(null);
 
   // Candidaturas (trabalhador)
   const [candidaturas, setCandidaturas] = useState<Trabalho[]>([]);
@@ -445,6 +448,29 @@ const User = () => {
     }
   };
 
+  const handleContratar = async (trabalhoId: string, candidatoId: string) => {
+    if (contratando) return;
+    setContratando(candidatoId);
+    try {
+      const res = await fetch(`/trabalhos/${trabalhoId}/contratar/${candidatoId}`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        toast.error(data.message || "Erro ao contratar candidato");
+        return;
+      }
+      setTrabalhos((prev) => prev.map((t) => (t._id === trabalhoId ? data.trabalho : t)));
+      toast.success("Candidato contratado com sucesso!");
+    } catch (err) {
+      console.error(err);
+      toast.error("Não foi possível conectar ao servidor");
+    } finally {
+      setContratando(null);
+    }
+  };
+
   const handleAbrirNotificacao = async (notificacao: Notificacao) => {
     if (!notificacao.lida) {
       setNotificacoes((prev) => prev.map((n) => (n._id === notificacao._id ? { ...n, lida: true } : n)));
@@ -498,7 +524,6 @@ const User = () => {
     : [
         { icon: Briefcase, value: "0", label: "Bicos Realizados" },
         { icon: Star, value: "0.0", label: "Avaliação" },
-        { icon: Clock, value: "0", label: "Horas Trabalhadas" },
       ];
 
   return (
@@ -764,7 +789,7 @@ const User = () => {
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.5, delay: 0.2 }}
-            className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-12"
+            className={`grid grid-cols-1 gap-6 mb-12 ${ehEmpresa ? "md:grid-cols-3" : "md:grid-cols-2 max-w-xl mx-auto"}`}
           >
             {stats.map((stat) => (
               <div
@@ -981,19 +1006,34 @@ const User = () => {
                                           .slice(0, 2)
                                           .join("")
                                           .toUpperCase();
+                                        const foiContratado = trabalho.contratado?._id === cand._id;
                                         return (
                                           <button
                                             key={cand._id}
                                             type="button"
-                                            onClick={() => setPerfilSelecionado(cand._id)}
-                                            className="flex items-center gap-3 p-3 rounded-lg bg-muted/50 border border-border w-full text-left hover:border-emerald/40 hover:bg-muted transition-colors"
+                                            onClick={() => {
+                                              setTrabalhoContextoId(trabalho._id);
+                                              setPerfilSelecionado(cand._id);
+                                            }}
+                                            className={`flex items-center gap-3 p-3 rounded-lg border w-full text-left transition-colors ${
+                                              foiContratado
+                                                ? "bg-emerald/10 border-emerald/40 hover:bg-emerald/15"
+                                                : "bg-muted/50 border-border hover:border-emerald/40 hover:bg-muted"
+                                            }`}
                                           >
                                             <Avatar className="w-9 h-9">
                                               <AvatarImage src={cand.avatar || undefined} alt={cand.name || "Candidato"} />
                                               <AvatarFallback className="bg-emerald text-primary-foreground text-xs font-bold">{candInitials || "BB"}</AvatarFallback>
                                             </Avatar>
                                             <div className="flex-1 min-w-0">
-                                              <p className="text-sm font-medium text-foreground truncate">{cand.name || "Candidato"}</p>
+                                              <div className="flex items-center gap-2">
+                                                <p className="text-sm font-medium text-foreground truncate">{cand.name || "Candidato"}</p>
+                                                {foiContratado && (
+                                                  <span className="px-2 py-0.5 rounded-full bg-emerald text-primary-foreground text-[10px] font-bold shrink-0">
+                                                    CONTRATADO
+                                                  </span>
+                                                )}
+                                              </div>
                                               {cand.contato && (
                                                 <p className="text-xs text-muted-foreground flex items-center gap-1">
                                                   <Phone className="w-3 h-3" /> {cand.contato}
@@ -1139,8 +1179,12 @@ const User = () => {
                 <div className="space-y-4">
                   {candidaturas.map((trabalho) => {
                     const aberto = trabalho.status !== "fechado";
+                    const contratado = trabalho.contratado?._id === user.id;
                     return (
-                      <div key={trabalho._id} className="border border-border rounded-xl p-5 bg-background/50">
+                      <div
+                        key={trabalho._id}
+                        className={`border rounded-xl p-5 ${contratado ? "border-emerald/50 bg-emerald/5" : "border-border bg-background/50"}`}
+                      >
                         <div className="flex items-start justify-between gap-4 flex-wrap">
                           <div className="flex-1 min-w-[200px]">
                             <div className="flex items-center gap-2 flex-wrap">
@@ -1150,12 +1194,14 @@ const User = () => {
                               )}
                               <span
                                 className={`px-2.5 py-0.5 rounded-full text-xs font-medium border ${
-                                  aberto
+                                  contratado
+                                    ? "bg-emerald text-primary-foreground border-emerald"
+                                    : aberto
                                     ? "bg-emerald/10 text-emerald border-emerald/30"
                                     : "bg-muted text-muted-foreground border-border"
                                 }`}
                               >
-                                {aberto ? "Aberto" : "Fechado"}
+                                {contratado ? "Você foi contratado!" : aberto ? "Aberto" : "Fechado"}
                               </span>
                             </div>
                             {trabalho.publicante?.name && (
@@ -1191,7 +1237,25 @@ const User = () => {
 
       <VerPerfilDialog
         userId={perfilSelecionado}
-        onOpenChange={(open) => !open && setPerfilSelecionado(null)}
+        onOpenChange={(open) => {
+          if (!open) {
+            setPerfilSelecionado(null);
+            setTrabalhoContextoId(null);
+          }
+        }}
+        contratar={
+          trabalhoContextoId && perfilSelecionado
+            ? (() => {
+                const trabalhoContexto = trabalhos.find((t) => t._id === trabalhoContextoId);
+                return {
+                  podeContratar: trabalhoContexto?.status !== "fechado",
+                  jaContratado: trabalhoContexto?.contratado?._id === perfilSelecionado,
+                  contratando: contratando === perfilSelecionado,
+                  onContratar: () => handleContratar(trabalhoContextoId, perfilSelecionado),
+                };
+              })()
+            : undefined
+        }
       />
     </div>
   );

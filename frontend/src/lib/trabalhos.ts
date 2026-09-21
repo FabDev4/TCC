@@ -21,6 +21,7 @@ export type Trabalho = {
     tipo?: string;
   };
   candidatos?: Array<{ _id: string; name?: string; avatar?: string; contato?: string; bio?: string }>;
+  contratado?: { _id: string; name?: string; avatar?: string } | null;
   createdAt?: string;
 };
 

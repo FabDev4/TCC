@@ -2,6 +2,63 @@
 
 Registro do que foi feito em cada sessão de trabalho no projeto.
 
+## 21/09/2026 (parte 8) — contratar candidato + ajustes pedidos
+
+### Resumo
+
+Quinto item do roteiro: a empresa agora pode contratar um candidato direto do dialog de perfil.
+Também resolvidas três pendências pontuais pedidas junto: tirar "Horas Trabalhadas" do perfil,
+limpar foto antiga do disco a cada novo upload, e anotar "recuperação de senha" como etapa final.
+
+### ✨ Funcionalidade nova
+
+- **`Trabalho.contratado`** (`backend/src/models/Trabalho.js`): novo campo, referência pro `User`
+  escolhido (`null` até alguém ser contratado).
+- **`POST /trabalhos/:id/contratar/:candidatoId`** (`backend/src/routes/trabalhos.js`, protegida,
+  só o dono do trabalho): valida que o candidato realmente está em `candidatos`, que a vaga ainda
+  não está fechada, marca `contratado` + `status: 'fechado'`, e cria uma notificação pro escolhido
+  ("Fulano te contratou para 'X'!").
+- **`GET /trabalhos/meus` e `GET /trabalhos/candidaturas`** agora populam `contratado` também, pra
+  o front saber quem foi o escolhido em cada trabalho.
+- **`VerPerfilDialog.tsx`**: ganhou uma prop opcional `contratar` — quando presente (só quando
+  aberto a partir da lista de candidatos de um trabalho, não na vitrine pública), mostra um botão
+  "Contratar", ou "Contratado para este trabalho" se já foi esse candidato, ou nada se a vaga já
+  foi preenchida por outra pessoa.
+- **`User.tsx`**: lista de candidatos ganha badge "CONTRATADO" no escolhido; "Minhas Candidaturas"
+  (lado do trabalhador) mostra "Você foi contratado!" em destaque quando for o caso.
+
+### 🐛 Bugs corrigidos / ajustes pedidos
+
+- **Foto antiga não era apagada ao trocar de avatar.** `POST /auth/upload/:id` agora busca o
+  avatar atual antes de trocar e remove o arquivo antigo do disco depois do update — sem isso,
+  cada troca de foto deixava um arquivo órfão em `backend/uploads/`.
+- **"Horas Trabalhadas" removida** do card de estatísticas do trabalhador em `User.tsx` — não
+  existia nenhum jeito de medir isso. A grade de estatísticas passou de 3 para 2 colunas nesse caso.
+- **Roteiro atualizado**: "Recuperação de senha" virou item 8 (etapa final antes de encerrar o
+  projeto) e "atualizar `documento.md`" virou item 9 (também deixado por último, de propósito).
+
+### Arquivos alterados
+
+```
+backend/src/models/Trabalho.js         (+ campo contratado)
+backend/src/routes/trabalhos.js        (+ POST /:id/contratar/:candidatoId, populate contratado)
+backend/src/routes/users.js            (upload apaga a foto antiga do disco)
+frontend/src/lib/trabalhos.ts          (+ contratado no tipo Trabalho)
+frontend/src/components/VerPerfilDialog.tsx (+ prop contratar, botão Contratar)
+frontend/src/pages/User.tsx            (contexto de contratação, badge CONTRATADO, "Você foi
+                                         contratado!", remoção de Horas Trabalhadas)
+```
+
+### ✅ Verificação
+
+- Backend: script de API confirmou que o primeiro arquivo de avatar é apagado do disco após o
+  segundo upload.
+- Teste Playwright temporário (não commitado): candidatura real → abrir perfil do candidato →
+  "Contratar" → dialog muda para "Contratado para este trabalho" → lista de candidatos mostra
+  CONTRATADO e o trabalho vira "Fechado" → notificação criada pro trabalhador (conferida via API)
+  → "Minhas Candidaturas" do trabalhador mostra "Você foi contratado!". Prints conferidos
+  visualmente.
+
 ## 21/09/2026 (parte 7) — notificações internas
 
 ### Resumo

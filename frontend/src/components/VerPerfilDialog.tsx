@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Mail, MapPin, Phone, Shield, Star, Building2, Wrench, CircleDot, User as UserIcon } from "lucide-react";
+import { Mail, MapPin, Phone, Shield, Star, Building2, Wrench, CircleDot, User as UserIcon, CheckCircle2 } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -7,6 +7,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { formatarPrecoHora, capitalizarTag } from "@/lib/jobTags";
 
@@ -29,13 +30,23 @@ type VerPerfilDialogProps = {
   /** Id do usuário a exibir; null mantém o dialog fechado. */
   userId: string | null;
   onOpenChange: (open: boolean) => void;
+  /**
+   * Ação opcional de contratar — só passada quando o dialog é aberto a partir da lista de
+   * candidatos de um trabalho específico (empresa vendo um candidato).
+   */
+  contratar?: {
+    podeContratar: boolean;
+    jaContratado: boolean;
+    contratando: boolean;
+    onContratar: () => void;
+  };
 };
 
 // Dialog somente leitura com o perfil público de um usuário — reutilizado na vitrine
 // de trabalhadores e na lista de candidatos de um trabalho (área da empresa).
 // Busca os dados por id porque quem abre o dialog nem sempre tem o perfil completo
 // em mãos (ex.: candidatos de um trabalho só trazem nome/avatar/contato).
-const VerPerfilDialog = ({ userId, onOpenChange }: VerPerfilDialogProps) => {
+const VerPerfilDialog = ({ userId, onOpenChange, contratar }: VerPerfilDialogProps) => {
   const [perfil, setPerfil] = useState<PerfilPublico | null>(null);
   const [carregando, setCarregando] = useState(false);
   const [erro, setErro] = useState("");
@@ -172,6 +183,30 @@ const VerPerfilDialog = ({ userId, onOpenChange }: VerPerfilDialogProps) => {
                     </span>
                   ))}
                 </div>
+              </div>
+            )}
+
+            {contratar && (
+              <div className="pt-2 border-t border-border">
+                {contratar.jaContratado ? (
+                  <div className="flex items-center justify-center gap-2 text-emerald font-medium text-sm py-2">
+                    <CheckCircle2 className="w-5 h-5" /> Contratado para este trabalho
+                  </div>
+                ) : contratar.podeContratar ? (
+                  <Button
+                    variant="hero"
+                    className="w-full mt-3"
+                    size="lg"
+                    onClick={contratar.onContratar}
+                    disabled={contratar.contratando}
+                  >
+                    {contratar.contratando ? "Contratando..." : "Contratar"}
+                  </Button>
+                ) : (
+                  <p className="text-sm text-muted-foreground text-center py-2">
+                    Esta vaga já foi preenchida por outro candidato.
+                  </p>
+                )}
               </div>
             )}
           </div>

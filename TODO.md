@@ -2,6 +2,16 @@
 
 > Histórico completo de cada sessão: veja [`CHANGELOG.md`](CHANGELOG.md).
 
+## Concluído (21/09/2026) — contratar candidato + ajustes pedidos
+
+- [x] Empresa contrata um candidato a partir do dialog de perfil (`POST
+      /trabalhos/:id/contratar/:candidatoId`); fecha a vaga, marca `Trabalho.contratado` e notifica
+      o escolhido.
+- [x] Removida a métrica "Horas Trabalhadas" do perfil do trabalhador (não tinha como medir isso).
+- [x] Foto antiga de perfil agora é apagada do disco a cada novo upload (antes acumulava arquivo
+      órfão em `backend/uploads/`).
+- [x] Adicionado o passo "Recuperação de senha" ao roteiro, como etapa final do projeto.
+
 ## Concluído (21/09/2026) — melhorias no perfil do usuário
 
 - [x] Corrigida a distorção da foto de perfil (`AvatarImage` sem `object-cover`, herdava o padrão
@@ -17,10 +27,13 @@
 3. ~~Ver perfil do trabalhador~~ (concluído — `VerPerfilDialog.tsx`, vitrine + candidatos)
 4. ~~Notificações internas~~ (concluído — model, rotas, sino na Navbar, área no perfil; hoje só
    dispara em candidatura recebida)
-5. Contratar candidato (usa notificações — já tem tudo pronto pra disparar a notificação).
+5. ~~Contratar candidato~~ (concluído acima)
 6. Chat entre empresa e trabalhador (MVP por polling, não WebSocket).
 7. Notificação fora do site (Web Push) — avaliar como trabalho futuro/opcional, alternativa mais
    simples é e-mail.
+8. Recuperação de senha (`/recuperar`) — passo final antes de encerrar o projeto.
+9. Atualizar `documento.md` (documentação ABNT) — deixado por último de propósito, pra descrever
+   o projeto inteiro de uma vez só quando as funcionalidades já estiverem fechadas.
 
 ## Concluído (21/09/2026) — tela de Meus Serviços (jobTags)
 
@@ -70,7 +83,12 @@
 ## Pendências abertas
 
 - [ ] Página de recuperação de senha (`/recuperar` não tem rota — o link no Login está morto).
-- [ ] Estatísticas de `User.tsx` do trabalhador ainda zeradas (bicos, avaliação, horas).
+      Ver item 8 do roteiro acima.
+- [ ] Estatísticas de `User.tsx` do trabalhador ainda zeradas (bicos realizados, avaliação). Agora
+      que "contratar" existe, dá pra calcular "Bicos Realizados" contando candidaturas com
+      `contratado` = o próprio usuário; "Avaliação" ainda depende de um sistema de avaliação que
+      não existe (ninguém nunca escreve no campo `avaliation` do `User`).
 - [ ] Chat entre usuários dentro da plataforma.
 - [ ] `relatorio-teste.spec.ts` (TC05/TC06) usa uma data fixa (`2026-09-20`) que já ficou no
       passado — trocar por uma data calculada dinamicamente.
+- [ ] Atualizar `documento.md` — deixado para o final do projeto, ver item 9 do roteiro acima.
