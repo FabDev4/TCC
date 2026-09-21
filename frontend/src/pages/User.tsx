@@ -4,7 +4,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import {
   Briefcase, Clock, Users, LogOut, Mail, Star, Shield, User as UserIcon,
   Pencil, X, Camera, Eye, EyeOff, Wrench, Building2, Plus, Trash2,
-  MapPin, DollarSign, MessageSquare, Phone, ClipboardList, ChevronDown, ChevronUp, Tag, CircleDot,
+  MapPin, DollarSign, MessageSquare, Phone, ClipboardList, ChevronDown, ChevronUp, Tag, CircleDot, Bell, CheckCheck,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -20,6 +20,7 @@ import { useAuth } from "@/auth/AuthContext";
 import type { JobTag } from "@/auth/AuthContext";
 import { categoriasTrabalho, type Trabalho } from "@/lib/trabalhos";
 import { PRECO_HORA_MAXIMO, PRECO_HORA_MAXIMO_FORMATADO, formatarPrecoHora, capitalizarTag } from "@/lib/jobTags";
+import type { Notificacao } from "@/lib/notificacoes";
 
 const User = () => {
   const { user, logado, logout, token, updateUser } = useAuth();
@@ -64,6 +65,11 @@ const User = () => {
   // Candidaturas (trabalhador)
   const [candidaturas, setCandidaturas] = useState<Trabalho[]>([]);
   const [carregandoCandidaturas, setCarregandoCandidaturas] = useState(false);
+
+  // Notificações (qualquer tipo de usuário)
+  const [notificacoes, setNotificacoes] = useState<Notificacao[]>([]);
+  const [carregandoNotificacoes, setCarregandoNotificacoes] = useState(false);
+  const [marcandoLidas, setMarcandoLidas] = useState(false);
 
   const usuarioCorrente = useRef(user);
   usuarioCorrente.current = user;
@@ -161,6 +167,30 @@ const User = () => {
     carregarCandidaturas();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [logado, token, ehEmpresa]);
+
+  // Carrega as notificações do usuário logado (empresa ou trabalhador)
+  const carregarNotificacoes = useCallback(async () => {
+    if (!token) return;
+    setCarregandoNotificacoes(true);
+    try {
+      const res = await fetch("/notificacoes", {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!res.ok) return;
+      const data = await res.json();
+      setNotificacoes(Array.isArray(data) ? data : []);
+    } catch (err) {
+      console.error("Erro ao carregar notificações:", err);
+    } finally {
+      setCarregandoNotificacoes(false);
+    }
+  }, [token]);
+
+  useEffect(() => {
+    if (!logado || !token) return;
+    carregarNotificacoes();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [logado, token]);
 
   if (!logado || !user) {
     return (
@@ -412,6 +442,42 @@ const User = () => {
     } catch (err) {
       console.error(err);
       toast.error("Não foi possível conectar ao servidor");
+    }
+  };
+
+  const handleAbrirNotificacao = async (notificacao: Notificacao) => {
+    if (!notificacao.lida) {
+      setNotificacoes((prev) => prev.map((n) => (n._id === notificacao._id ? { ...n, lida: true } : n)));
+      try {
+        await fetch(`/notificacoes/${notificacao._id}/lida`, {
+          method: "PUT",
+          headers: { Authorization: `Bearer ${token}` },
+        });
+      } catch (err) {
+        console.error("Erro ao marcar notificação como lida:", err);
+      }
+    }
+    if (notificacao.link) {
+      navigate(notificacao.link);
+    }
+  };
+
+  const handleMarcarTodasLidas = async () => {
+    if (marcandoLidas || notificacoes.every((n) => n.lida)) return;
+    setMarcandoLidas(true);
+    setNotificacoes((prev) => prev.map((n) => ({ ...n, lida: true })));
+    try {
+      const res = await fetch("/notificacoes/lidas", {
+        method: "PUT",
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!res.ok) throw new Error();
+    } catch (err) {
+      console.error("Erro ao marcar notificações como lidas:", err);
+      toast.error("Não foi possível marcar as notificações como lidas");
+      carregarNotificacoes();
+    } finally {
+      setMarcandoLidas(false);
     }
   };
 
@@ -712,6 +778,72 @@ const User = () => {
                 <p className="text-muted-foreground text-sm mt-1">{stat.label}</p>
               </div>
             ))}
+          </motion.div>
+
+          {/* Notificações */}
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.5, delay: 0.15 }}
+            className="rounded-2xl bg-card border border-border p-8 mb-12"
+          >
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
+              <div className="flex items-center gap-2">
+                <div className="w-10 h-10 rounded-lg bg-emerald/10 flex items-center justify-center">
+                  <Bell className="w-5 h-5 text-emerald" />
+                </div>
+                <div>
+                  <h2 className="font-display text-2xl font-bold text-foreground">Notificações</h2>
+                  <p className="text-sm text-muted-foreground">
+                    {notificacoes.filter((n) => !n.lida).length > 0
+                      ? `${notificacoes.filter((n) => !n.lida).length} não lida(s)`
+                      : "Você está em dia."}
+                  </p>
+                </div>
+              </div>
+              {notificacoes.some((n) => !n.lida) && (
+                <Button variant="outline" size="sm" className="gap-2" onClick={handleMarcarTodasLidas} disabled={marcandoLidas}>
+                  <CheckCheck className="w-4 h-4" /> Marcar todas como lidas
+                </Button>
+              )}
+            </div>
+
+            {carregandoNotificacoes ? (
+              <div className="text-center py-10 text-muted-foreground">
+                <Bell className="w-12 h-12 mx-auto mb-4 opacity-30 animate-pulse" />
+                <p>Carregando notificações...</p>
+              </div>
+            ) : notificacoes.length === 0 ? (
+              <div className="text-center py-10 text-muted-foreground">
+                <Bell className="w-12 h-12 mx-auto mb-4 opacity-30" />
+                <p>Nenhuma notificação por enquanto.</p>
+              </div>
+            ) : (
+              <div className="space-y-2">
+                {notificacoes.map((n) => (
+                  <button
+                    key={n._id}
+                    type="button"
+                    onClick={() => handleAbrirNotificacao(n)}
+                    className={`w-full text-left flex items-start gap-3 p-4 rounded-xl border transition-colors ${
+                      n.lida
+                        ? "border-border bg-background/50 hover:bg-muted/50"
+                        : "border-emerald/40 bg-emerald/5 hover:bg-emerald/10"
+                    }`}
+                  >
+                    <span className={`mt-1.5 w-2 h-2 rounded-full shrink-0 ${n.lida ? "bg-transparent" : "bg-emerald"}`} />
+                    <div className="flex-1 min-w-0">
+                      <p className={`text-sm ${n.lida ? "text-muted-foreground" : "text-foreground font-medium"}`}>
+                        {n.mensagem}
+                      </p>
+                      <p className="text-xs text-muted-foreground mt-1">
+                        {new Date(n.createdAt).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}
+                      </p>
+                    </div>
+                  </button>
+                ))}
+              </div>
+            )}
           </motion.div>
 
           {/* Empresa: Meus Trabalhos */}

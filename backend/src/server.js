@@ -6,6 +6,7 @@ import { fileURLToPath } from 'url';
 import 'dotenv/config';
 import users from './routes/users.js'
 import trabalhos from './routes/trabalhos.js'
+import notificacoes from './routes/notificacoes.js'
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -31,6 +32,7 @@ const MONGOURL = process.env.MONGO_URL;
 // Rotas (você vai conseguir ver o código das rotas nos arquivos na pasta routes)
     app.use('/auth', users);
     app.use('/trabalhos', trabalhos);
+    app.use('/notificacoes', notificacoes);
 
 // Startando servidor 
     async function startServer() {

@@ -1,5 +1,7 @@
 import express from "express";
 import Trabalho from '../models/Trabalho.js';
+import User from '../models/User.js';
+import Notificacao from '../models/Notificacao.js';
 import { authMiddleware } from '../middleware/auth.js';
 
 const router = express.Router();
@@ -116,6 +118,16 @@ router.post('/:id/candidatar', authMiddleware, async (req, res) => {
 
         trabalho.candidatos.push(req.user.id);
         await trabalho.save();
+
+        // Notifica quem publicou o trabalho sobre a nova candidatura
+        const candidato = await User.findById(req.user.id).select('name').lean();
+        await Notificacao.create({
+            destinatario: trabalho.publicante,
+            tipo: 'candidatura',
+            mensagem: `${candidato?.name || 'Um trabalhador'} se candidatou para "${trabalho.titulo}"`,
+            link: '/user'
+        });
+
         res.status(200).json({ message: 'Inscrição realizada com sucesso!' });
     } catch (err) {
         console.log("Houve um erro ao se candidatar", err);

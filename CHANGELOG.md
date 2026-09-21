@@ -2,6 +2,53 @@
 
 Registro do que foi feito em cada sessão de trabalho no projeto.
 
+## 21/09/2026 (parte 7) — notificações internas
+
+### Resumo
+
+Quarto item do roteiro: sistema de notificações dentro do site. Sem WebSocket — o sino da Navbar
+faz polling a cada 30s. Hoje só a candidatura dispara notificação; o model é genérico para os
+próximos gatilhos (contratação, mensagem de chat).
+
+### ✨ Funcionalidade nova
+
+- **`backend/src/models/Notificacao.js`** (novo): `destinatario`, `tipo`, `mensagem`, `link`
+  (rota do front pra abrir ao clicar), `lida`.
+- **`backend/src/routes/notificacoes.js`** (novo, montado em `/notificacoes`): `GET /` (lista as
+  do usuário logado, mais recentes primeiro), `PUT /:id/lida`, `PUT /lidas` (marca todas).
+- **Gatilho em `POST /trabalhos/:id/candidatar`**: ao se candidatar, cria uma notificação pra quem
+  publicou o bico ("Fulano se candidatou para 'X'"), com link pra `/user`.
+- **Sino na Navbar** (`frontend/src/components/Navbar.tsx`): ícone com contador de não lidas,
+  atualizado por polling a cada 30s enquanto logado; aparece no menu desktop e mobile.
+- **Área "Notificações" em `User.tsx`**: lista completa, item não lido em destaque (borda/fundo
+  verde + ponto), clique marca como lida e navega pro `link` se tiver, botão "Marcar todas como
+  lidas".
+
+### Arquivos alterados
+
+```
+backend/src/models/Notificacao.js (novo)
+backend/src/routes/notificacoes.js (novo)
+backend/src/server.js              (monta /notificacoes)
+backend/src/routes/trabalhos.js    (cria notificação ao candidatar-se)
+frontend/src/lib/notificacoes.ts   (novo, tipo compartilhado)
+frontend/src/components/Navbar.tsx (sino com contador, polling)
+frontend/src/pages/User.tsx        (área de notificações)
+frontend/vite.config.ts            (proxy: + /notificacoes)
+```
+
+### ✅ Verificação
+
+- Teste Playwright temporário (não commitado): candidatura real via API gerou notificação;
+  conferido o sino com badge "1" na Navbar, a mensagem na área de notificações do perfil, e que
+  clicar marca como lida (muda de estilo e o resumo passa a dizer "Você está em dia."). Prints
+  conferidos visualmente.
+
+### Observação técnica
+
+- Precisei reiniciar o servidor de dev do frontend depois de mudar `vite.config.ts` — o proxy do
+  Vite não recarrega sozinho (diferente do resto do código, que tem hot reload).
+
 ## 21/09/2026 (parte 6) — dialog de perfil do trabalhador
 
 ### Resumo

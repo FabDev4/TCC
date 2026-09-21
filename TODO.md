@@ -15,8 +15,9 @@
 1. ~~Perfil: campos novos + foto~~ (concluído acima)
 2. ~~"Ver mais" no bico (`/vagas`)~~ (concluído — `VerTrabalhoDialog.tsx`)
 3. ~~Ver perfil do trabalhador~~ (concluído — `VerPerfilDialog.tsx`, vitrine + candidatos)
-4. Notificações internas (model + endpoints + área no perfil).
-5. Contratar candidato (usa notificações).
+4. ~~Notificações internas~~ (concluído — model, rotas, sino na Navbar, área no perfil; hoje só
+   dispara em candidatura recebida)
+5. Contratar candidato (usa notificações — já tem tudo pronto pra disparar a notificação).
 6. Chat entre empresa e trabalhador (MVP por polling, não WebSocket).
 7. Notificação fora do site (Web Push) — avaliar como trabalho futuro/opcional, alternativa mais
    simples é e-mail.
