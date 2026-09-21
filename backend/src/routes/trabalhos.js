@@ -42,6 +42,7 @@ router.get('/', async (req, res) => {
         const trabalhos = await Trabalho.find({ status: 'aberto' })
             .sort({ createdAt: -1 })
             .populate('publicante', 'name avatar bio contato tipo')
+            .populate('candidatos', '_id')
             .lean();
         res.status(200).json(trabalhos);
     } catch (err) {
@@ -61,6 +62,20 @@ router.get('/meus', authMiddleware, async (req, res) => {
     } catch (err) {
         console.log("Houve um erro ao buscar os trabalhos do usuário", err);
         return res.status(400).json({ message: 'Erro ao buscar trabalhos', error: String(err) });
+    }
+});
+
+// Rota protegida: lista os trabalhos aos quais o usuário logado se candidatou
+router.get('/candidaturas', authMiddleware, async (req, res) => {
+    try {
+        const trabalhos = await Trabalho.find({ candidatos: req.user.id })
+            .sort({ createdAt: -1 })
+            .populate('publicante', 'name avatar contato tipo')
+            .lean();
+        res.status(200).json(trabalhos);
+    } catch (err) {
+        console.log("Houve um erro ao buscar as candidaturas", err);
+        return res.status(400).json({ message: 'Erro ao buscar candidaturas', error: String(err) });
     }
 });
 

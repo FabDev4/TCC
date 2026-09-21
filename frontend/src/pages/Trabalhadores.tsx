@@ -1,9 +1,12 @@
 import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
-import { Users, Mail, Shield, Search, Wrench } from "lucide-react";
+import { Users, Mail, Shield, Search, Wrench, MapPin, CircleDot } from "lucide-react";
 import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import Navbar from "@/components/Navbar";
+import VerPerfilDialog from "@/components/VerPerfilDialog";
+import { MAX_SERVICOS_VITRINE, formatarPrecoHora, capitalizarTag } from "@/lib/jobTags";
 
 type Trabalhador = {
   _id: string;
@@ -13,6 +16,10 @@ type Trabalhador = {
   row?: boolean;
   tipo?: string;
   avaliation?: number;
+  jobTags?: Array<{ _id: string; tag: string; price: number }>;
+  area?: string;
+  localidade?: string;
+  disponibilidade?: "disponivel" | "ocupado";
 };
 
 const Trabalhadores = () => {
@@ -20,6 +27,7 @@ const Trabalhadores = () => {
   const [busca, setBusca] = useState("");
   const [loading, setLoading] = useState(true);
   const [erro, setErro] = useState("");
+  const [perfilSelecionado, setPerfilSelecionado] = useState<string | null>(null);
 
   useEffect(() => {
     const carregar = async () => {
@@ -132,12 +140,18 @@ const Trabalhadores = () => {
                     <h3 className="font-display text-lg font-semibold text-foreground mb-1">
                       {trabalhador.name}
                     </h3>
-                    <div className="flex items-center justify-center gap-1.5 text-sm text-muted-foreground mb-3">
+                    <div className="flex items-center justify-center gap-1.5 text-sm text-muted-foreground">
                       <Mail className="w-3.5 h-3.5 text-emerald" />
                       {trabalhador.email}
                     </div>
+                    {trabalhador.localidade && (
+                      <div className="flex items-center justify-center gap-1.5 text-sm text-muted-foreground mb-3">
+                        <MapPin className="w-3.5 h-3.5 text-emerald" />
+                        {trabalhador.localidade}
+                      </div>
+                    )}
 
-                    <div className="flex items-center justify-center gap-2">
+                    <div className="flex items-center justify-center gap-2 flex-wrap mt-3">
                       <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-emerald/10 text-emerald text-xs font-medium">
                         <Shield className="w-3.5 h-3.5" />
                         {trabalhador.row ? "Trabalhador" : "Cliente"}
@@ -145,7 +159,53 @@ const Trabalhadores = () => {
                       <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-muted text-muted-foreground text-xs font-medium">
                         ⭐ {trabalhador.avaliation || 0}
                       </span>
+                      {trabalhador.area && (
+                        <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-muted text-muted-foreground text-xs font-medium">
+                          {trabalhador.area}
+                        </span>
+                      )}
+                      <span
+                        className={`inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-medium ${
+                          trabalhador.disponibilidade === "ocupado"
+                            ? "bg-muted text-muted-foreground"
+                            : "bg-emerald/10 text-emerald"
+                        }`}
+                      >
+                        <CircleDot className="w-3.5 h-3.5" />
+                        {trabalhador.disponibilidade === "ocupado" ? "Ocupado" : "Disponível"}
+                      </span>
                     </div>
+
+                    {trabalhador.jobTags && trabalhador.jobTags.length > 0 && (() => {
+                      // No máximo MAX_SERVICOS_VITRINE, na ordem em que foram cadastrados
+                      // (o mais antigo primeiro), em 2 colunas — se sobrar 1 ímpar, centralizado.
+                      const servicos = trabalhador.jobTags.slice(0, MAX_SERVICOS_VITRINE);
+                      const ultimoImpar = servicos.length % 2 === 1;
+                      return (
+                        <div className="grid grid-cols-2 gap-1.5 mt-4 pt-4 border-t border-border">
+                          {servicos.map((jt, i) => (
+                            <span
+                              key={jt._id}
+                              className={`px-2.5 py-1 rounded-full bg-muted text-muted-foreground text-xs font-medium truncate ${
+                                ultimoImpar && i === servicos.length - 1 ? "col-span-2 justify-self-center" : ""
+                              }`}
+                              title={`${capitalizarTag(jt.tag)} · R$ ${formatarPrecoHora(jt.price)}/hora`}
+                            >
+                              {capitalizarTag(jt.tag)} · R$ {formatarPrecoHora(jt.price)}/hora
+                            </span>
+                          ))}
+                        </div>
+                      );
+                    })()}
+
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="w-full mt-4"
+                      onClick={() => setPerfilSelecionado(trabalhador._id)}
+                    >
+                      Ver perfil
+                    </Button>
                   </motion.div>
                 );
               })}
@@ -153,6 +213,11 @@ const Trabalhadores = () => {
           )}
         </div>
       </section>
+
+      <VerPerfilDialog
+        userId={perfilSelecionado}
+        onOpenChange={(open) => !open && setPerfilSelecionado(null)}
+      />
     </div>
   );
 };

@@ -2,6 +2,48 @@
 
 > Histórico completo de cada sessão: veja [`CHANGELOG.md`](CHANGELOG.md).
 
+## Concluído (21/09/2026) — melhorias no perfil do usuário
+
+- [x] Corrigida a distorção da foto de perfil (`AvatarImage` sem `object-cover`, herdava o padrão
+      `object-fit: fill` do navegador e esticava fotos não-quadradas).
+- [x] Novos campos no perfil do trabalhador: área de atuação, localidade e disponibilidade
+      (disponível/ocupado, com toggle imediato como o de visibilidade).
+- [x] Vitrine pública (`/trabalhadores`) mostra os novos campos nos cards.
+
+## Roteiro das próximas melhorias (definido em conversa, ordem de dependência)
+
+1. ~~Perfil: campos novos + foto~~ (concluído acima)
+2. ~~"Ver mais" no bico (`/vagas`)~~ (concluído — `VerTrabalhoDialog.tsx`)
+3. ~~Ver perfil do trabalhador~~ (concluído — `VerPerfilDialog.tsx`, vitrine + candidatos)
+4. Notificações internas (model + endpoints + área no perfil).
+5. Contratar candidato (usa notificações).
+6. Chat entre empresa e trabalhador (MVP por polling, não WebSocket).
+7. Notificação fora do site (Web Push) — avaliar como trabalho futuro/opcional, alternativa mais
+   simples é e-mail.
+
+## Concluído (21/09/2026) — tela de Meus Serviços (jobTags)
+
+- [x] Nova rota `DELETE /auth/deleteJobTag/:id/:tagId` (protegida, só o dono) — antes só existia
+      criação, sem forma de remover um serviço cadastrado por engano.
+- [x] Seção "Meus Serviços" em `User.tsx` (trabalhador): form para adicionar serviço + preço, lista
+      de badges removíveis.
+- [x] Serviços cadastrados agora aparecem nos cards da vitrine pública (`Trabalhadores.tsx`) — sem
+      isso a funcionalidade não tinha efeito visível para quem contrata.
+- [x] `AuthContext`: novo tipo `JobTag` e campo `user.jobTags`, mantido em sincronia após
+      editar perfil (antes `handleSave` reconstruía o usuário sem esse campo e apagava os
+      serviços da sessão até o próximo reload).
+
+## Concluído (21/09/2026) — candidaturas do trabalhador
+
+- [x] `GET /trabalhos` (vitrine pública) agora popula `candidatos` com `_id` — o front pode saber
+      quem já se candidatou sem depender de estado local.
+- [x] `Vagas.tsx`: "já candidatado" agora é derivado dos dados do servidor (persiste entre
+      recarregamentos), não mais de um `Set` que resetava a cada sessão do navegador.
+- [x] Nova rota `GET /trabalhos/candidaturas` (protegida): lista os trabalhos aos quais o usuário
+      logado se candidatou, com dados da empresa (`publicante`).
+- [x] Nova seção "Minhas Candidaturas" em `User.tsx` para o trabalhador, substituindo a mensagem
+      de boas-vindas genérica.
+
 ## Concluído (16/09/2026) — criação de vagas pela empresa
 
 - [x] Corrigir schema `User`: faltavam `tipo` e `contato` (o `[x]` anterior estava errado —
@@ -27,8 +69,7 @@
 ## Pendências abertas
 
 - [ ] Página de recuperação de senha (`/recuperar` não tem rota — o link no Login está morto).
-- [ ] "Já candidatado" só vale durante a sessão atual do navegador (não persiste); falta uma tela
-      para o trabalhador ver a lista das próprias candidaturas.
 - [ ] Estatísticas de `User.tsx` do trabalhador ainda zeradas (bicos, avaliação, horas).
-- [ ] `jobTags` (serviços com preço no perfil do trabalhador) só existe no backend — falta tela.
 - [ ] Chat entre usuários dentro da plataforma.
+- [ ] `relatorio-teste.spec.ts` (TC05/TC06) usa uma data fixa (`2026-09-20`) que já ficou no
+      passado — trocar por uma data calculada dinamicamente.

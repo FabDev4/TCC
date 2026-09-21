@@ -50,6 +50,19 @@ const userSchema = new Schema({
         type: String,
         default: ""
     },
+    area: { // Área de atuação do trabalhador (mesmas categorias usadas em Trabalho.categoria)
+        type: String,
+        default: ""
+    },
+    localidade: { // Cidade/UF onde o usuário está
+        type: String,
+        default: ""
+    },
+    disponibilidade: { // Só é relevante para trabalhador: se está aceitando novos bicos agora
+        type: String,
+        enum: ['disponivel', 'ocupado'],
+        default: 'disponivel'
+    },
     jobTags: { // Serviços que o trabalhador oferece, cada um com um preço
         type: [{
             tag: {
@@ -57,7 +70,7 @@ const userSchema = new Schema({
                 required: true,
                 trim: true
             },
-            price: {
+            price: { // Valor cobrado por hora de trabalho nesse serviço (não é um valor fechado)
                 type: Number,
                 required: true
             }

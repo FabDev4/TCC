@@ -20,7 +20,7 @@ export type Trabalho = {
     contato?: string;
     tipo?: string;
   };
-  candidatos?: Array<{ _id: string; name: string; avatar?: string; contato?: string; bio?: string }>;
+  candidatos?: Array<{ _id: string; name?: string; avatar?: string; contato?: string; bio?: string }>;
   createdAt?: string;
 };
 

@@ -2,6 +2,265 @@
 
 Registro do que foi feito em cada sessão de trabalho no projeto.
 
+## 21/09/2026 (parte 6) — dialog de perfil do trabalhador
+
+### Resumo
+
+Terceiro item do roteiro: um dialog de perfil reutilizável, usado tanto na vitrine pública quanto
+na lista de candidatos de um trabalho (área da empresa).
+
+### ✨ Funcionalidade nova
+
+- **`GET /auth/users/:id`** (`backend/src/routes/users.js`, pública): retorna o perfil de um único
+  usuário pelo id, mesmo padrão de segurança das outras rotas (remove só a senha). Pública porque
+  também precisa funcionar para quem visita a vitrine sem estar logado.
+- **`frontend/src/components/VerPerfilDialog.tsx`** (novo): busca o perfil por id quando abre (não
+  depende de quem chamou já ter os dados completos — candidatos de um trabalho, por exemplo, só
+  trazem nome/avatar/contato) e mostra avatar, nome, e-mail, localidade, tipo, avaliação, área,
+  disponibilidade, bio, contato e todos os serviços (sem o limite de 5 da vitrine, aqui é o perfil
+  completo).
+- **Vitrine** (`Trabalhadores.tsx`): botão "Ver perfil" em cada card.
+- **Candidatos de um trabalho** (`User.tsx`, dentro de "Meus Trabalhos"): cada linha de candidato
+  virou um botão clicável que abre o mesmo dialog.
+
+### Arquivos alterados
+
+```
+backend/src/routes/users.js            (+ GET /users/:id)
+frontend/src/components/VerPerfilDialog.tsx (novo)
+frontend/src/pages/Trabalhadores.tsx   (botão "Ver perfil" no card)
+frontend/src/pages/User.tsx            (linha de candidato clicável)
+```
+
+### ✅ Verificação
+
+- Teste Playwright temporário (não commitado): criou um trabalhador com bio/localidade/área/serviço
+  e uma empresa com um bico + candidatura, abriu o dialog pelos dois pontos de entrada (vitrine e
+  candidatos) e conferiu que os mesmos dados completos aparecem nos dois casos. Prints conferidos
+  visualmente.
+
+## 21/09/2026 (parte 5) — dialog "Ver mais" no bico
+
+### Resumo
+
+Segundo item do roteiro de melhorias: um dialog com os detalhes completos do bico em `/vagas`,
+sem precisar de rota nova no backend (os dados já vêm completos em `GET /trabalhos`).
+
+### ✨ Funcionalidade nova
+
+- **`frontend/src/components/VerTrabalhoDialog.tsx`** (novo): dialog somente leitura — categoria,
+  local, data/hora, valor, descrição, requisitos e um bloco "Publicado por" (avatar, nome, bio,
+  contato de quem criou o bico). Tem o próprio botão "Candidatar-se", reaproveitando a mesma lógica
+  de `handleContratar` já usada no card.
+- **`Vagas.tsx`**: cada card agora tem dois botões — "Ver mais" (abre o dialog) e "Candidatar-se"
+  (como já era). Estado `vagaSelecionada` controla qual bico está aberto no dialog.
+
+### Arquivos alterados
+
+```
+frontend/src/components/VerTrabalhoDialog.tsx (novo)
+frontend/src/pages/Vagas.tsx                   (botão "Ver mais" + integração do dialog)
+```
+
+### ✅ Verificação
+
+- Teste Playwright temporário (não commitado): criou uma empresa + um bico via API, abriu "Ver
+  mais" na UI e conferiu que título, descrição, requisitos e o bloco "Publicado por" aparecem
+  corretos dentro do dialog. Print conferido visualmente.
+
+## 21/09/2026 (parte 4) — melhorias no perfil do usuário
+
+### Resumo
+
+Primeira etapa de um roteiro maior de melhorias no perfil (definido em conversa): consertar a foto
+distorcida e adicionar área de atuação, localidade e disponibilidade.
+
+### 🐛 Bugs corrigidos
+
+- **Foto de perfil distorcida.** `frontend/src/components/ui/avatar.tsx`: o `AvatarImage` não tinha
+  `object-cover`, então o navegador usava o padrão `object-fit: fill`, esticando qualquer foto que
+  não fosse já quadrada para caber no círculo. Bastou adicionar a classe.
+- **`handleSave` em `User.tsx` apagava campos do usuário da sessão.** Reconstruía o objeto do
+  usuário campo a campo (já tinha esquecido `jobTags` antes, e também não incluía `avatar`) —
+  trocado por `{ ...user, name, email }`, que nunca mais vai esquecer um campo novo.
+
+### ✨ Funcionalidade nova
+
+- **Novos campos no perfil**: `area` (área de atuação, mesmas categorias de `Trabalho.categoria`),
+  `localidade` (texto livre, "Cidade, UF") e `disponibilidade` (`disponivel`/`ocupado`, só
+  relevante pro trabalhador) — schema em `backend/src/models/User.js`, aceitos em
+  `PUT /auth/update/:id`.
+- **UI em `User.tsx`**: campo de localidade e select de área no card "Sobre mim"; toggle de
+  disponibilidade (`handleToggleDisponibilidade`, salva na hora, mesmo padrão do toggle de
+  visibilidade) no card de status.
+- **Vitrine pública** (`Trabalhadores.tsx`): cards agora mostram localidade (com ícone), área de
+  atuação e um badge de disponibilidade (verde "Disponível" / cinza "Ocupado").
+
+### Arquivos alterados
+
+```
+frontend/src/components/ui/avatar.tsx  (+ object-cover)
+backend/src/models/User.js             (+ area, localidade, disponibilidade)
+backend/src/routes/users.js            (PUT /update/:id aceita os 3 campos novos)
+frontend/src/auth/AuthContext.tsx      (+ area, localidade, disponibilidade no tipo User)
+frontend/src/pages/User.tsx            (novos campos no form, toggle de disponibilidade, fix handleSave)
+frontend/src/pages/Trabalhadores.tsx   (exibição dos novos campos no card)
+```
+
+### ✅ Verificação
+
+- Teste Playwright temporário (não commitado): upload de uma foto retangular (gerada via
+  PowerShell/System.Drawing só para o teste) confirmando recorte correto sem esticar; toggle de
+  disponibilidade; salvar localidade/área; conferir tudo na vitrine pública. Prints conferidos
+  visualmente.
+
+### Pendente para os próximos dias
+
+- [ ] Recuperação de senha, estatísticas do trabalhador, chat, data fixa no teste E2E (itens já
+      registrados nas sessões anteriores).
+- [ ] Próximo da lista combinada com o usuário: dialog "ver mais" no bico, depois dialog de perfil
+      do trabalhador, notificações, contratar candidato, chat, push (ver `TODO.md`).
+
+## 21/09/2026 (parte 3) — correções na tela de Meus Serviços
+
+### Resumo
+
+Ajustes pedidos depois de revisar a tela de "Meus Serviços": limite de valor, limite de serviços
+exibidos na vitrine (com layout específico) e capitalização.
+
+### 🐛 Bugs corrigidos / ajustes
+
+- **Valor por hora sem limite máximo.** Nada impedia cadastrar um preço absurdamente grande. Agora
+  o máximo é `99.999,99` (7 dígitos) — validado no input (`max`), no cliente (antes de enviar) e no
+  servidor (`backend/src/routes/users.js`, `PRECO_HORA_MAXIMO`), com a mesma mensagem de erro nos
+  três lugares.
+- **Vitrine pública sem limite de serviços por card.** Um trabalhador com muitos serviços
+  bagunçava o layout do card. Agora mostra no máximo **5**, na ordem em que foram cadastrados
+  (mais antigo primeiro — é a ordem natural do array `jobTags` no MongoDB), em grade de 2 colunas;
+  quando sobra um serviço ímpar, ele ocupa a linha sozinho, centralizado.
+- **Nomes de serviço sem capitalização.** "pintura residencial" agora aparece como "Pintura
+  Residencial" na exibição (o valor salvo no banco continua exatamente como o trabalhador digitou;
+  só a exibição é capitalizada).
+- **Formato do preço trocado para padrão brasileiro.** Era `R$ 100.00` (ponto decimal); agora é
+  `R$ 100,00` (vírgula decimal, `toLocaleString('pt-BR')`), consistente com o resto da interface em
+  português.
+
+### Arquivos alterados
+
+```
+frontend/src/lib/jobTags.ts (novo)     (PRECO_HORA_MAXIMO, MAX_SERVICOS_VITRINE, formatarPrecoHora, capitalizarTag)
+frontend/src/pages/User.tsx            (validação de máximo, input com max, textos atualizados)
+frontend/src/pages/Trabalhadores.tsx   (grade 2 colunas + limite de 5 + capitalização + formato pt-BR)
+backend/src/routes/users.js            (validação de PRECO_HORA_MAXIMO no createJobTag)
+backend/src/models/User.js             (comentário: price é valor por hora)
+```
+
+### ✅ Verificação
+
+- Backend: preço no limite (99999.99) aceito com 201; acima do limite (100000) rejeitado com 400 e
+  mensagem clara.
+- UI: testado com 6 serviços cadastrados via API — a vitrine mostrou só os 5 primeiros, em 2
+  colunas com o 5º centralizado, nomes capitalizados e preços em formato `R$ X,XX/hora`. Prints
+  conferidos visualmente (teste Playwright temporário, não commitado).
+
+## 21/09/2026 (parte 2) — tela de Meus Serviços (jobTags)
+
+### Resumo
+
+Segunda parte do dia: dar ao trabalhador uma tela para cadastrar os serviços que oferece (com
+preço) e exibir isso publicamente na vitrine de Trabalhadores — a rota já existia no backend desde
+16/09, mas sem tela nem forma de remover uma tag cadastrada por engano.
+
+### ✨ Funcionalidade nova
+
+- **`DELETE /auth/deleteJobTag/:id/:tagId`** (`backend/src/routes/users.js`, protegida): remove
+  uma tag de trabalho específica do perfil do usuário logado.
+- **Seção "Meus Serviços"** em `frontend/src/pages/User.tsx` (trabalhador): formulário para
+  adicionar serviço + preço, e lista de badges com botão de remover.
+- **Vitrine pública** (`frontend/src/pages/Trabalhadores.tsx`): cada card de trabalhador agora
+  mostra os serviços/preços cadastrados, quando existirem.
+
+### 🐛 Bugs corrigidos
+
+- **`jobTags` desaparecia da sessão ao editar o perfil.** `handleSave` em `User.tsx` reconstruía o
+  objeto do usuário do zero para `updateUser`, sem incluir `jobTags` — o campo ficava ausente do
+  contexto (`AuthContext`) até o próximo carregamento de `/auth/me`. Corrigido incluindo
+  `jobTags: user.jobTags` nessa reconstrução, no mesmo padrão já usado para `bio`/`contato`.
+
+### Arquivos alterados
+
+```
+backend/src/routes/users.js           (+ DELETE /deleteJobTag/:id/:tagId)
+frontend/src/auth/AuthContext.tsx     (+ tipo JobTag, + user.jobTags)
+frontend/src/pages/User.tsx           (+ seção Meus Serviços, fix updateUser sem jobTags)
+frontend/src/pages/Trabalhadores.tsx  (+ exibição de jobTags no card público)
+```
+
+### ✏️ Ajuste de requisito
+
+- O preço do serviço não tinha unidade de tempo associada — ficava ambíguo se era um valor fechado
+  ou por hora. Deixado explícito em todo lugar que é **valor por hora**: label do campo ("Valor
+  por hora (R$)"), texto de ajuda com exemplo ("se 1 hora de pintura custa R$ 100, digite '100'")
+  e exibição do badge ("R$ 100.00/hora"), tanto em `User.tsx` quanto na vitrine pública em
+  `Trabalhadores.tsx`.
+
+### ✅ Verificação
+
+- Fluxo completo testado via API (criar/listar/remover tag, preço inválido rejeitado com 400) com
+  usuário de teste real, limpo ao final.
+- Fluxo de UI verificado num teste Playwright temporário (não commitado): cadastro, adicionar
+  serviço em `/user`, conferir badge na vitrine pública em `/trabalhadores` — prints conferidos
+  visualmente.
+
+### Pendente para os próximos dias
+
+- [ ] Página de recuperação de senha (`/recuperar` não tem rota).
+- [ ] Estatísticas de `User.tsx` do trabalhador ainda zeradas (bicos, avaliação, horas).
+- [ ] Chat entre usuários dentro da plataforma.
+- [ ] Teste E2E (`relatorio-teste.spec.ts`) com data fixa (`2026-09-20`) já no passado — ver
+      pendência da sessão anterior.
+
+## 21/09/2026 (parte 1) — candidaturas do trabalhador
+
+### Resumo
+
+Foco do dia: fechar a pendência de candidaturas do trabalhador — persistir "já candidatado" entre
+sessões e dar ao trabalhador uma tela para ver os bicos aos quais já se candidatou.
+
+### ✨ Funcionalidade nova
+
+- **`GET /trabalhos/candidaturas`** (`backend/src/routes/trabalhos.js`, protegida): lista os
+  trabalhos onde o usuário logado aparece em `candidatos`, com os dados da empresa publicante
+  (`name`, `avatar`, `contato`, `tipo`).
+- **Seção "Minhas Candidaturas"** em `frontend/src/pages/User.tsx`, para o trabalhador — título,
+  empresa, local, valor, data/hora e status (aberto/fechado) de cada bico já candidatado.
+
+### 🐛 Bugs corrigidos
+
+- **"Já candidatado" não persistia.** `Vagas.tsx` guardava isso num `Set` de estado local que
+  resetava a cada recarregamento da página. `GET /trabalhos` (vitrine pública) agora popula
+  `candidatos` com `_id`, e o front deriva quem já se candidatou a partir desse dado real do
+  servidor, mantendo o feedback imediato do clique como complemento.
+
+### Arquivos alterados
+
+```
+backend/src/routes/trabalhos.js     (+ GET /candidaturas, GET / agora popula candidatos._id)
+frontend/src/pages/Vagas.tsx        ("já candidatado" derivado do servidor)
+frontend/src/pages/User.tsx         (+ seção Minhas Candidaturas)
+frontend/src/lib/trabalhos.ts       (candidatos.name agora opcional — nem todo endpoint popula)
+```
+
+### Pendente para os próximos dias
+
+- [ ] Página de recuperação de senha (`/recuperar` não tem rota).
+- [ ] Estatísticas de `User.tsx` do trabalhador ainda zeradas (bicos, avaliação, horas).
+- [ ] `jobTags` (serviços com preço no perfil do trabalhador) só existe no backend — falta tela.
+- [ ] Chat entre usuários dentro da plataforma.
+- [ ] Teste E2E (`relatorio-teste.spec.ts`) tem uma data fixa (`2026-09-20`) no TC05/TC06 que já
+      ficou no passado — está falhando por isso, não por regressão de código. Vale trocar por uma
+      data calculada dinamicamente (ex.: `+2` dias a partir de hoje).
+
 ## 16/09/2026
 
 ### Resumo

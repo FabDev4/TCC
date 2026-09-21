@@ -7,6 +7,12 @@
   useState,
 } from "react";
 
+export type JobTag = {
+  _id: string;
+  tag: string;
+  price: number;
+};
+
 export type User = {
   id: string;
   name: string;
@@ -16,6 +22,10 @@ export type User = {
   perfilPublico?: boolean;
   bio?: string;
   contato?: string;
+  jobTags?: JobTag[];
+  area?: string;
+  localidade?: string;
+  disponibilidade?: "disponivel" | "ocupado";
 };
 
 type AuthContextValue = {

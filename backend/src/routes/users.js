@@ -14,6 +14,9 @@ const __dirname = path.dirname(__filename);
 
 const JWT_SECRET = process.env.JWT_SECRET || "bicando_bicos_secret";
 
+// Valor por hora máximo de um jobTag: 7 dígitos, ex.: 99.999,99
+const PRECO_HORA_MAXIMO = 99999.99;
+
 // Configuração do multer para upload de imagens de perfil
 const storage = multer.diskStorage({
     destination: (req, file, cb) => {
@@ -72,6 +75,20 @@ router.get('/users/all', authMiddleware, async (req, res) => {
         res.status(200).json(safeUsers);
     } catch (err) {
         res.status(400).json({ message: 'Erro ao buscar usuários', error: String(err) });
+    }
+});
+
+// Rota pública: retorna o perfil de um usuário específico (para o dialog "Ver perfil")
+router.get('/users/:id', async (req, res) => {
+    try {
+        const user = await User.findById(req.params.id).lean();
+        if (!user) {
+            return res.status(404).json({ message: 'Usuário não encontrado' });
+        }
+        const { password, ...safeUser } = user;
+        res.status(200).json(safeUser);
+    } catch (err) {
+        res.status(400).json({ message: 'Erro ao buscar usuário', error: String(err) });
     }
 });
 
@@ -228,6 +245,7 @@ router.post('/createJobTag/:id', authMiddleware, async (req, res) => {
 
             if (!tag) errors.push('Informe o nome do serviço (tag)');
             if (!Number.isFinite(price) || price < 0) errors.push(`Preço inválido para "${tag || 'serviço'}"`);
+            else if (price > PRECO_HORA_MAXIMO) errors.push(`Preço máximo é R$ 99.999,99 para "${tag || 'serviço'}"`);
 
             return { tag, price };
         });
@@ -253,6 +271,33 @@ router.post('/createJobTag/:id', authMiddleware, async (req, res) => {
     }
 });
 
+// Remove uma tag de trabalho (serviço + preço) do perfil do trabalhador
+router.delete('/deleteJobTag/:id/:tagId', authMiddleware, async (req, res) => {
+    const { id, tagId } = req.params;
+
+    try {
+        // Segurança: apenas o próprio usuário logado pode editar suas tags
+        if (req.user.id !== id) {
+            return res.status(403).json({ message: 'Você não tem permissão para editar este usuário' });
+        }
+
+        const updatedUser = await User.findByIdAndUpdate(
+            id,
+            { $pull: { jobTags: { _id: tagId } } },
+            { new: true }
+        );
+        if (!updatedUser) {
+            return res.status(404).json({ message: 'Usuário não encontrado' });
+        }
+
+        const { password, ...safeUser } = updatedUser.toObject();
+        return res.status(200).json({ message: 'Tag de trabalho removida com sucesso', user: safeUser });
+    } catch (err) {
+        console.log("Houve um erro ao remover a tag de trabalho", err);
+        return res.status(400).json({ message: 'Erro ao remover tag de trabalho', error: String(err) });
+    }
+});
+
 router.delete('/delete/:id', authMiddleware, async (req, res) => {
     const id = req.params.id;
     try {
@@ -266,7 +311,7 @@ router.delete('/delete/:id', authMiddleware, async (req, res) => {
 
 router.put('/update/:id', authMiddleware, async (req, res) => {
     const id = req.params.id;
-    const { name, email, password, tipo, perfilPublico, bio, contato } = req.body;
+    const { name, email, password, tipo, perfilPublico, bio, contato, area, localidade, disponibilidade } = req.body;
 
     try {
         // Segurança: apenas o próprio usuário logado pode editar o próprio perfil
@@ -281,6 +326,15 @@ let updateData = { name, email };
         }
         if (typeof contato === 'string') {
             updateData.contato = contato;
+        }
+        if (typeof area === 'string') {
+            updateData.area = area;
+        }
+        if (typeof localidade === 'string') {
+            updateData.localidade = localidade;
+        }
+        if (disponibilidade === 'disponivel' || disponibilidade === 'ocupado') {
+            updateData.disponibilidade = disponibilidade;
         }
         if (tipo === 'trabalhador' || tipo === 'empresa') {
             updateData.tipo = tipo;

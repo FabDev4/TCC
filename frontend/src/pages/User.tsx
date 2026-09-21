@@ -4,7 +4,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import {
   Briefcase, Clock, Users, LogOut, Mail, Star, Shield, User as UserIcon,
   Pencil, X, Camera, Eye, EyeOff, Wrench, Building2, Plus, Trash2,
-  MapPin, DollarSign, MessageSquare, Phone, ClipboardList, ChevronDown, ChevronUp,
+  MapPin, DollarSign, MessageSquare, Phone, ClipboardList, ChevronDown, ChevronUp, Tag, CircleDot,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -15,8 +15,11 @@ import { toast } from "@/components/ui/sonner";
 import { Switch } from "@/components/ui/switch";
 import Navbar from "@/components/Navbar";
 import CriarTrabalhoDialog from "@/components/CriarTrabalhoDialog";
+import VerPerfilDialog from "@/components/VerPerfilDialog";
 import { useAuth } from "@/auth/AuthContext";
-import type { Trabalho } from "@/lib/trabalhos";
+import type { JobTag } from "@/auth/AuthContext";
+import { categoriasTrabalho, type Trabalho } from "@/lib/trabalhos";
+import { PRECO_HORA_MAXIMO, PRECO_HORA_MAXIMO_FORMATADO, formatarPrecoHora, capitalizarTag } from "@/lib/jobTags";
 
 const User = () => {
   const { user, logado, logout, token, updateUser } = useAuth();
@@ -31,16 +34,36 @@ const User = () => {
   const [perfilPublico, setPerfilPublico] = useState(user?.perfilPublico ?? true);
   const [salvandoVisibilidade, setSalvandoVisibilidade] = useState(false);
 
-  // Bio e contato
+  // Bio, contato, área e localidade
   const [bio, setBio] = useState(user?.bio || "");
   const [contato, setContato] = useState(user?.contato || "");
+  const [area, setArea] = useState(user?.area || "");
+  const [localidade, setLocalidade] = useState(user?.localidade || "");
   const [salvandoBio, setSalvandoBio] = useState(false);
+
+  // Disponibilidade (trabalhador): aceitando novos bicos ou ocupado
+  const [disponibilidade, setDisponibilidade] = useState<"disponivel" | "ocupado">(
+    user?.disponibilidade || "disponivel"
+  );
+  const [salvandoDisponibilidade, setSalvandoDisponibilidade] = useState(false);
+
+  // Serviços (jobTags) — trabalhador
+  const [jobTags, setJobTags] = useState<JobTag[]>(user?.jobTags || []);
+  const [novoServicoTag, setNovoServicoTag] = useState("");
+  const [novoServicoPreco, setNovoServicoPreco] = useState("");
+  const [salvandoServico, setSalvandoServico] = useState(false);
+  const [removendoServico, setRemovendoServico] = useState<string | null>(null);
 
   // Trabalhos
   const [trabalhos, setTrabalhos] = useState<Trabalho[]>([]);
   const [carregandoTrabalhos, setCarregandoTrabalhos] = useState(false);
   const [mostrarCriar, setMostrarCriar] = useState(false);
   const [expanded, setExpanded] = useState<string | null>(null);
+  const [perfilSelecionado, setPerfilSelecionado] = useState<string | null>(null);
+
+  // Candidaturas (trabalhador)
+  const [candidaturas, setCandidaturas] = useState<Trabalho[]>([]);
+  const [carregandoCandidaturas, setCarregandoCandidaturas] = useState(false);
 
   const usuarioCorrente = useRef(user);
   usuarioCorrente.current = user;
@@ -70,9 +93,17 @@ const User = () => {
           perfilPublico: typeof data.perfilPublico === "boolean" ? data.perfilPublico : atual?.perfilPublico ?? true,
           bio: data.bio || atual?.bio || "",
           contato: data.contato || atual?.contato || "",
+          jobTags: Array.isArray(data.jobTags) ? data.jobTags : atual?.jobTags || [],
+          area: data.area || atual?.area || "",
+          localidade: data.localidade || atual?.localidade || "",
+          disponibilidade: data.disponibilidade || atual?.disponibilidade || "disponivel",
         });
         setBio(data.bio || "");
         setContato(data.contato || "");
+        setJobTags(Array.isArray(data.jobTags) ? data.jobTags : []);
+        setArea(data.area || "");
+        setLocalidade(data.localidade || "");
+        setDisponibilidade(data.disponibilidade || "disponivel");
       } catch (err) {
         console.error("Erro ao buscar dados do usuário:", err);
       }
@@ -104,6 +135,30 @@ const User = () => {
   useEffect(() => {
     if (!logado || !token || !ehEmpresa) return;
     carregarTrabalhos();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [logado, token, ehEmpresa]);
+
+  // Carrega as candidaturas do usuário (trabalhador)
+  const carregarCandidaturas = useCallback(async () => {
+    if (!token) return;
+    setCarregandoCandidaturas(true);
+    try {
+      const res = await fetch("/trabalhos/candidaturas", {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!res.ok) return;
+      const data = await res.json();
+      setCandidaturas(Array.isArray(data) ? data : []);
+    } catch (err) {
+      console.error("Erro ao carregar candidaturas:", err);
+    } finally {
+      setCarregandoCandidaturas(false);
+    }
+  }, [token]);
+
+  useEffect(() => {
+    if (!logado || !token || ehEmpresa) return;
+    carregarCandidaturas();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [logado, token, ehEmpresa]);
 
@@ -213,7 +268,7 @@ const User = () => {
       const data = await res.json();
       if (!res.ok) { toast.error(data.message || "Erro ao atualizar perfil"); return; }
 
-      updateUser({ id: user.id, name: name.trim(), email: email.trim(), tipo: user.tipo, perfilPublico: user.perfilPublico, bio: user.bio, contato: user.contato });
+      updateUser({ ...user, name: name.trim(), email: email.trim() });
       toast.success("Perfil atualizado com sucesso!");
       setPassword("");
       setConfirmPassword("");
@@ -234,17 +289,113 @@ const User = () => {
       const res = await fetch(`/auth/update/${user.id}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ bio: bio.trim(), contato: contato.trim() }),
+        body: JSON.stringify({ bio: bio.trim(), contato: contato.trim(), area, localidade: localidade.trim() }),
       });
       const data = await res.json();
-      if (!res.ok) { toast.error(data.message || "Erro ao salvar bio"); return; }
-      updateUser({ ...user, bio: bio.trim(), contato: contato.trim() });
-      toast.success("Bio e contato atualizados com sucesso!");
+      if (!res.ok) { toast.error(data.message || "Erro ao salvar as informações"); return; }
+      updateUser({ ...user, bio: bio.trim(), contato: contato.trim(), area, localidade: localidade.trim() });
+      toast.success("Informações atualizadas com sucesso!");
     } catch (err) {
       console.error(err);
       toast.error("Não foi possível conectar ao servidor");
     } finally {
       setSalvandoBio(false);
+    }
+  };
+
+  const handleToggleDisponibilidade = async (novaDisponibilidade: "disponivel" | "ocupado") => {
+    if (salvandoDisponibilidade) return;
+    setSalvandoDisponibilidade(true);
+    const anterior = disponibilidade;
+    setDisponibilidade(novaDisponibilidade);
+    try {
+      const res = await fetch(`/auth/update/${user.id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ disponibilidade: novaDisponibilidade }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        toast.error(data.message || "Erro ao atualizar disponibilidade");
+        setDisponibilidade(anterior);
+        return;
+      }
+      updateUser({ ...user, disponibilidade: novaDisponibilidade });
+      toast.success(
+        novaDisponibilidade === "disponivel"
+          ? "Você está disponível para novos bicos!"
+          : "Você está marcado como ocupado — não vai aparecer como disponível para novos bicos."
+      );
+    } catch (err) {
+      console.error(err);
+      toast.error("Não foi possível conectar ao servidor");
+      setDisponibilidade(anterior);
+    } finally {
+      setSalvandoDisponibilidade(false);
+    }
+  };
+
+  const handleAdicionarServico = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (salvandoServico) return;
+
+    const tag = novoServicoTag.trim();
+    const preco = Number(novoServicoPreco.replace(",", "."));
+    if (!tag) { toast.error("Informe o nome do serviço"); return; }
+    if (!Number.isFinite(preco) || preco < 0) { toast.error("Informe um preço válido"); return; }
+    if (preco > PRECO_HORA_MAXIMO) {
+      toast.error(`O valor máximo por hora é ${PRECO_HORA_MAXIMO_FORMATADO}`);
+      return;
+    }
+
+    setSalvandoServico(true);
+    try {
+      const res = await fetch(`/auth/createJobTag/${user.id}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ jobTags: { tag, price: preco } }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        toast.error(data.message || data.errors?.[0] || "Erro ao adicionar serviço");
+        return;
+      }
+      const novosJobTags: JobTag[] = data.user?.jobTags || [];
+      setJobTags(novosJobTags);
+      updateUser({ ...user, jobTags: novosJobTags });
+      setNovoServicoTag("");
+      setNovoServicoPreco("");
+      toast.success("Serviço adicionado com sucesso!");
+    } catch (err) {
+      console.error(err);
+      toast.error("Não foi possível conectar ao servidor");
+    } finally {
+      setSalvandoServico(false);
+    }
+  };
+
+  const handleRemoverServico = async (tagId: string) => {
+    if (removendoServico) return;
+    setRemovendoServico(tagId);
+    try {
+      const res = await fetch(`/auth/deleteJobTag/${user.id}/${tagId}`, {
+        method: "DELETE",
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        toast.error(data.message || "Erro ao remover serviço");
+        return;
+      }
+      const novosJobTags: JobTag[] = data.user?.jobTags || jobTags.filter((t) => t._id !== tagId);
+      setJobTags(novosJobTags);
+      updateUser({ ...user, jobTags: novosJobTags });
+      toast.success("Serviço removido com sucesso!");
+    } catch (err) {
+      console.error(err);
+      toast.error("Não foi possível conectar ao servidor");
+    } finally {
+      setRemovendoServico(null);
     }
   };
 
@@ -388,6 +539,31 @@ const User = () => {
                 disabled={salvandoVisibilidade}
               />
             </div>
+
+            {!ehEmpresa && (
+              <div className="flex items-start justify-between gap-4 mt-4 pt-4 border-t border-border">
+                <div className="flex items-start gap-3">
+                  <div className="w-10 h-10 rounded-lg bg-emerald/10 flex items-center justify-center shrink-0">
+                    <CircleDot className={`w-5 h-5 ${disponibilidade === "disponivel" ? "text-emerald" : "text-muted-foreground"}`} />
+                  </div>
+                  <div>
+                    <h3 className="font-display text-lg font-semibold text-foreground">
+                      {disponibilidade === "disponivel" ? "Disponível para novos bicos" : "Ocupado no momento"}
+                    </h3>
+                    <p className="text-sm text-muted-foreground mt-1">
+                      {disponibilidade === "disponivel"
+                        ? "Empresas veem que você está aceitando novos bicos agora."
+                        : "Seu perfil mostra que você está ocupado — pode desativar quando ficar livre de novo."}
+                    </p>
+                  </div>
+                </div>
+                <Switch
+                  checked={disponibilidade === "disponivel"}
+                  onCheckedChange={(checked) => handleToggleDisponibilidade(checked ? "disponivel" : "ocupado")}
+                  disabled={salvandoDisponibilidade}
+                />
+              </div>
+            )}
           </motion.div>
 
           {/* Formulário de edição */}
@@ -446,7 +622,7 @@ const User = () => {
               <div>
                 <h2 className="font-display text-xl font-bold text-foreground">Sobre mim</h2>
                 <p className="text-sm text-muted-foreground">
-                  Conte sobre você ou sua empresa e como prefere ser contatado.
+                  Conte sobre você ou sua empresa, onde está e como prefere ser contatado.
                 </p>
               </div>
             </div>
@@ -482,8 +658,37 @@ const User = () => {
                   Esse contato é exibido no seu perfil público para quem quiser falar com você.
                 </p>
               </div>
+              <div className="space-y-2">
+                <Label htmlFor="localidade">Localidade</Label>
+                <div className="relative">
+                  <MapPin className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+                  <Input
+                    id="localidade"
+                    value={localidade}
+                    onChange={(e) => setLocalidade(e.target.value)}
+                    placeholder="Cidade, SP"
+                    className="pl-10"
+                  />
+                </div>
+              </div>
+              {!ehEmpresa && (
+                <div className="space-y-2">
+                  <Label htmlFor="area">Área de atuação</Label>
+                  <select
+                    id="area"
+                    className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                    value={area}
+                    onChange={(e) => setArea(e.target.value)}
+                  >
+                    <option value="">Selecione uma área</option>
+                    {categoriasTrabalho.map((c) => (
+                      <option key={c} value={c}>{c}</option>
+                    ))}
+                  </select>
+                </div>
+              )}
               <Button variant="hero" className="w-full" size="lg" type="submit" disabled={salvandoBio}>
-                {salvandoBio ? "Salvando..." : "Salvar Bio e Contato"}
+                {salvandoBio ? "Salvando..." : "Salvar Informações"}
               </Button>
             </form>
           </motion.div>
@@ -637,7 +842,7 @@ const User = () => {
                                   {trabalho.candidatos && trabalho.candidatos.length > 0 ? (
                                     <div className="space-y-2">
                                       {trabalho.candidatos.map((cand) => {
-                                        const candInitials = cand.name
+                                        const candInitials = (cand.name || "")
                                           .split(" ")
                                           .map((p) => p[0])
                                           .filter(Boolean)
@@ -645,20 +850,26 @@ const User = () => {
                                           .join("")
                                           .toUpperCase();
                                         return (
-                                          <div key={cand._id} className="flex items-center gap-3 p-3 rounded-lg bg-muted/50 border border-border">
+                                          <button
+                                            key={cand._id}
+                                            type="button"
+                                            onClick={() => setPerfilSelecionado(cand._id)}
+                                            className="flex items-center gap-3 p-3 rounded-lg bg-muted/50 border border-border w-full text-left hover:border-emerald/40 hover:bg-muted transition-colors"
+                                          >
                                             <Avatar className="w-9 h-9">
-                                              <AvatarImage src={cand.avatar || undefined} alt={cand.name} />
+                                              <AvatarImage src={cand.avatar || undefined} alt={cand.name || "Candidato"} />
                                               <AvatarFallback className="bg-emerald text-primary-foreground text-xs font-bold">{candInitials || "BB"}</AvatarFallback>
                                             </Avatar>
                                             <div className="flex-1 min-w-0">
-                                              <p className="text-sm font-medium text-foreground truncate">{cand.name}</p>
+                                              <p className="text-sm font-medium text-foreground truncate">{cand.name || "Candidato"}</p>
                                               {cand.contato && (
                                                 <p className="text-xs text-muted-foreground flex items-center gap-1">
                                                   <Phone className="w-3 h-3" /> {cand.contato}
                                                 </p>
                                               )}
                                             </div>
-                                          </div>
+                                            <span className="text-xs text-emerald shrink-0">Ver perfil</span>
+                                          </button>
                                         );
                                       })}
                                     </div>
@@ -678,25 +889,178 @@ const User = () => {
             </motion.div>
           )}
 
-          {/* Trabalhador: mensagem informativa */}
+          {/* Trabalhador: Meus Serviços (jobTags) */}
+          {!ehEmpresa && (
+            <motion.div
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.4 }}
+              className="rounded-2xl bg-card border border-border p-8 mb-8 max-w-2xl mx-auto shadow-lg"
+            >
+              <div className="flex items-center gap-2 mb-6">
+                <div className="w-10 h-10 rounded-lg bg-emerald/10 flex items-center justify-center">
+                  <Tag className="w-5 h-5 text-emerald" />
+                </div>
+                <div>
+                  <h2 className="font-display text-xl font-bold text-foreground">Meus Serviços</h2>
+                  <p className="text-sm text-muted-foreground">
+                    Cadastre os serviços que você oferece e quanto cobra por hora de trabalho. Eles aparecem no seu perfil público.
+                  </p>
+                </div>
+              </div>
+
+              <form onSubmit={handleAdicionarServico} className="flex flex-col sm:flex-row gap-3 mb-2">
+                <div className="flex-1 space-y-2">
+                  <Label htmlFor="servico-tag">Serviço</Label>
+                  <Input
+                    id="servico-tag"
+                    value={novoServicoTag}
+                    onChange={(e) => setNovoServicoTag(e.target.value)}
+                    placeholder="Ex.: Pintura residencial"
+                  />
+                </div>
+                <div className="w-full sm:w-44 space-y-2">
+                  <Label htmlFor="servico-preco">Valor por hora (R$)</Label>
+                  <Input
+                    id="servico-preco"
+                    type="number"
+                    min="0"
+                    max={PRECO_HORA_MAXIMO}
+                    step="0.01"
+                    value={novoServicoPreco}
+                    onChange={(e) => setNovoServicoPreco(e.target.value)}
+                    placeholder="Ex.: 100"
+                  />
+                </div>
+                <Button variant="hero" type="submit" disabled={salvandoServico} className="sm:self-end gap-2">
+                  <Plus className="w-4 h-4" /> {salvandoServico ? "Adicionando..." : "Adicionar"}
+                </Button>
+              </form>
+              <p className="text-xs text-muted-foreground mb-6">
+                Informe quanto você cobra por hora de trabalho nesse serviço — ex.: se 1 hora de pintura custa R$ 100, digite "100". Máximo {PRECO_HORA_MAXIMO_FORMATADO}.
+              </p>
+
+              {jobTags.length === 0 ? (
+                <p className="text-sm text-muted-foreground">Você ainda não cadastrou nenhum serviço.</p>
+              ) : (
+                <div className="flex flex-wrap gap-2">
+                  {jobTags.map((jt) => (
+                    <span
+                      key={jt._id}
+                      className="inline-flex items-center gap-2 pl-3 pr-2 py-1.5 rounded-full bg-emerald/10 text-emerald text-sm font-medium border border-emerald/30"
+                    >
+                      {capitalizarTag(jt.tag)} · R$ {formatarPrecoHora(jt.price)}/hora
+                      <button
+                        type="button"
+                        onClick={() => handleRemoverServico(jt._id)}
+                        disabled={removendoServico === jt._id}
+                        className="rounded-full hover:bg-emerald/20 p-0.5 transition-colors disabled:opacity-50"
+                        title="Remover serviço"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    </span>
+                  ))}
+                </div>
+              )}
+            </motion.div>
+          )}
+
+          {/* Trabalhador: Minhas Candidaturas */}
           {!ehEmpresa && (
             <motion.div
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.5, delay: 0.3 }}
-              className="rounded-2xl bg-card border border-border p-8 text-center"
+              className="rounded-2xl bg-card border border-border p-8"
             >
-              <h2 className="font-display text-2xl font-bold text-foreground mb-3">
-                Bem-vindo(a), {user.name.split(" ")[0]}!
-              </h2>
-              <p className="text-muted-foreground max-w-xl mx-auto">
-                Complete sua bio e contato acima para aparecer com mais informações na página de Trabalhadores.
-                Em breve você poderá se candidatar aos bicos e gerenciar seu histórico por aqui.
-              </p>
+              <div className="flex items-center gap-2 mb-6">
+                <div className="w-10 h-10 rounded-lg bg-emerald/10 flex items-center justify-center">
+                  <ClipboardList className="w-5 h-5 text-emerald" />
+                </div>
+                <div>
+                  <h2 className="font-display text-2xl font-bold text-foreground">Minhas Candidaturas</h2>
+                  <p className="text-sm text-muted-foreground">
+                    Bicos aos quais você já se candidatou.
+                  </p>
+                </div>
+              </div>
+
+              {carregandoCandidaturas ? (
+                <div className="text-center py-10 text-muted-foreground">
+                  <Briefcase className="w-12 h-12 mx-auto mb-4 opacity-30 animate-pulse" />
+                  <p>Carregando suas candidaturas...</p>
+                </div>
+              ) : candidaturas.length === 0 ? (
+                <div className="text-center py-10 text-muted-foreground">
+                  <ClipboardList className="w-12 h-12 mx-auto mb-4 opacity-30" />
+                  <p>Você ainda não se candidatou a nenhum bico.</p>
+                  <p className="text-sm mt-1">
+                    Veja os bicos disponíveis em{" "}
+                    <Link to="/vagas" className="text-emerald hover:underline">
+                      Vagas
+                    </Link>
+                    .
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  {candidaturas.map((trabalho) => {
+                    const aberto = trabalho.status !== "fechado";
+                    return (
+                      <div key={trabalho._id} className="border border-border rounded-xl p-5 bg-background/50">
+                        <div className="flex items-start justify-between gap-4 flex-wrap">
+                          <div className="flex-1 min-w-[200px]">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <h3 className="font-display text-lg font-semibold text-foreground">{trabalho.titulo}</h3>
+                              {trabalho.urgente && (
+                                <span className="px-2.5 py-0.5 rounded-full bg-destructive/10 text-destructive text-xs font-medium border border-destructive/20">Urgente</span>
+                              )}
+                              <span
+                                className={`px-2.5 py-0.5 rounded-full text-xs font-medium border ${
+                                  aberto
+                                    ? "bg-emerald/10 text-emerald border-emerald/30"
+                                    : "bg-muted text-muted-foreground border-border"
+                                }`}
+                              >
+                                {aberto ? "Aberto" : "Fechado"}
+                              </span>
+                            </div>
+                            {trabalho.publicante?.name && (
+                              <p className="text-sm text-muted-foreground flex items-center gap-1 mt-2">
+                                <Building2 className="w-3.5 h-3.5 text-emerald" /> {trabalho.publicante.name}
+                              </p>
+                            )}
+                            <div className="flex flex-wrap gap-x-4 gap-y-1 mt-2 text-sm text-muted-foreground">
+                              {trabalho.local && (
+                                <span className="flex items-center gap-1"><MapPin className="w-3.5 h-3.5 text-emerald" /> {trabalho.local}</span>
+                              )}
+                              {trabalho.valor && (
+                                <span className="flex items-center gap-1"><DollarSign className="w-3.5 h-3.5 text-emerald" /> {trabalho.valor}</span>
+                              )}
+                              {trabalho.dataHora && (
+                                <span className="flex items-center gap-1"><Clock className="w-3.5 h-3.5 text-emerald" /> {trabalho.dataHora}</span>
+                              )}
+                              {trabalho.publicante?.contato && (
+                                <span className="flex items-center gap-1"><Phone className="w-3.5 h-3.5 text-emerald" /> {trabalho.publicante.contato}</span>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
             </motion.div>
           )}
         </div>
       </section>
+
+      <VerPerfilDialog
+        userId={perfilSelecionado}
+        onOpenChange={(open) => !open && setPerfilSelecionado(null)}
+      />
     </div>
   );
 };

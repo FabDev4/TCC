@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, useMemo } from "react";
 import { motion } from "framer-motion";
 import { MapPin, Clock, DollarSign, Search, Filter, Plus, Briefcase } from "lucide-react";
 import { Input } from "@/components/ui/input";
@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import Navbar from "@/components/Navbar";
 import CriarTrabalhoDialog from "@/components/CriarTrabalhoDialog";
+import VerTrabalhoDialog from "@/components/VerTrabalhoDialog";
 import { useNavigate } from "react-router-dom";
 import { toast } from "@/components/ui/sonner";
 import { useAuth } from "@/auth/AuthContext";
@@ -24,9 +25,26 @@ const Vagas = () => {
   const [erro, setErro] = useState("");
   const [mostrarCriar, setMostrarCriar] = useState(false);
   const [candidatando, setCandidatando] = useState<string | null>(null);
-  const [candidatados, setCandidatados] = useState<Set<string>>(new Set());
+  const [candidatadosLocal, setCandidatadosLocal] = useState<Set<string>>(new Set());
+  const [vagaSelecionada, setVagaSelecionada] = useState<Trabalho | null>(null);
 
   const ehEmpresa = (user?.tipo ?? "trabalhador") !== "trabalhador";
+
+  // Deriva quem já se candidatou a partir dos dados persistidos no servidor
+  // (candidatos vem populado com `_id` em GET /trabalhos), e soma com o que
+  // acabou de ser enviado nesta sessão para feedback imediato.
+  const candidatados = useMemo(() => {
+    const doServidor = new Set<string>();
+    if (user) {
+      for (const vaga of trabalhos) {
+        if (vaga.candidatos?.some((c) => c._id === user.id)) {
+          doServidor.add(vaga._id);
+        }
+      }
+    }
+    for (const id of candidatadosLocal) doServidor.add(id);
+    return doServidor;
+  }, [trabalhos, user, candidatadosLocal]);
 
   const carregarVagas = useCallback(async () => {
     setLoading(true);
@@ -73,7 +91,7 @@ const Vagas = () => {
         return;
       }
       toast.success(`Candidatura enviada para: ${vaga.titulo}`);
-      setCandidatados((prev) => new Set(prev).add(vaga._id));
+      setCandidatadosLocal((prev) => new Set(prev).add(vaga._id));
     } catch (err) {
       console.error(err);
       toast.error("Não foi possível conectar ao servidor");
@@ -140,6 +158,16 @@ const Vagas = () => {
             onCriado={carregarVagas}
           />
         )}
+
+        {/* Modal "ver mais" com os detalhes completos do bico */}
+        <VerTrabalhoDialog
+          trabalho={vagaSelecionada}
+          onOpenChange={(open) => !open && setVagaSelecionada(null)}
+          podeCandidatar={!(logado && user && vagaSelecionada?.publicante?._id === user.id)}
+          jaCandidatado={vagaSelecionada ? candidatados.has(vagaSelecionada._id) : false}
+          candidatando={vagaSelecionada ? candidatando === vagaSelecionada._id : false}
+          onCandidatar={() => vagaSelecionada && handleContratar(vagaSelecionada)}
+        />
 
         {/* Filters & Grid */}
         <div className="container mx-auto px-4 mt-8">
@@ -219,21 +247,31 @@ const Vagas = () => {
                         )}
                       </div>
 
-                      <Button
-                        variant="hero"
-                        className="w-full"
-                        size="sm"
-                        onClick={() => handleContratar(vaga)}
-                        disabled={ehDono || jaCandidatado || candidatando === vaga._id}
-                      >
-                        {ehDono
-                          ? "Sua vaga"
-                          : jaCandidatado
-                          ? "Candidatura enviada"
-                          : candidatando === vaga._id
-                          ? "Enviando..."
-                          : "Candidatar-se"}
-                      </Button>
+                      <div className="flex gap-2">
+                        <Button
+                          variant="outline"
+                          className="flex-1"
+                          size="sm"
+                          onClick={() => setVagaSelecionada(vaga)}
+                        >
+                          Ver mais
+                        </Button>
+                        <Button
+                          variant="hero"
+                          className="flex-1"
+                          size="sm"
+                          onClick={() => handleContratar(vaga)}
+                          disabled={ehDono || jaCandidatado || candidatando === vaga._id}
+                        >
+                          {ehDono
+                            ? "Sua vaga"
+                            : jaCandidatado
+                            ? "Candidatura enviada"
+                            : candidatando === vaga._id
+                            ? "Enviando..."
+                            : "Candidatar-se"}
+                        </Button>
+                      </div>
                     </motion.div>
                   );
                 })}
