@@ -4,7 +4,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import {
   Briefcase, Clock, Users, LogOut, Mail, Star, Shield, User as UserIcon,
   Pencil, X, Camera, Eye, EyeOff, Wrench, Building2, Plus, Trash2,
-  MapPin, DollarSign, MessageSquare, Phone, ClipboardList, ChevronDown, ChevronUp, Tag, CircleDot, Bell, CheckCheck,
+  MapPin, DollarSign, MessageSquare, Phone, ClipboardList, ChevronDown, ChevronUp, Tag, CircleDot, Bell, CheckCheck, MessageCircle,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -16,11 +16,17 @@ import { Switch } from "@/components/ui/switch";
 import Navbar from "@/components/Navbar";
 import CriarTrabalhoDialog from "@/components/CriarTrabalhoDialog";
 import VerPerfilDialog from "@/components/VerPerfilDialog";
+import ChatDialog from "@/components/ChatDialog";
 import { useAuth } from "@/auth/AuthContext";
 import type { JobTag } from "@/auth/AuthContext";
 import { categoriasTrabalho, type Trabalho } from "@/lib/trabalhos";
 import { PRECO_HORA_MAXIMO, PRECO_HORA_MAXIMO_FORMATADO, formatarPrecoHora, capitalizarTag } from "@/lib/jobTags";
 import type { Notificacao } from "@/lib/notificacoes";
+import type { ConversaResumo } from "@/lib/mensagens";
+
+// Mesmo intervalo do sino de notificações — não há necessidade de conferir a lista de
+// conversas com mais frequência enquanto nenhum chat específico está aberto.
+const INTERVALO_POLL_CONVERSAS_MS = 30000;
 
 const User = () => {
   const { user, logado, logout, token, updateUser } = useAuth();
@@ -73,6 +79,11 @@ const User = () => {
   const [notificacoes, setNotificacoes] = useState<Notificacao[]>([]);
   const [carregandoNotificacoes, setCarregandoNotificacoes] = useState(false);
   const [marcandoLidas, setMarcandoLidas] = useState(false);
+
+  // Mensagens / chat (qualquer tipo de usuário)
+  const [conversas, setConversas] = useState<ConversaResumo[]>([]);
+  const [carregandoConversas, setCarregandoConversas] = useState(false);
+  const [chatAberto, setChatAberto] = useState<{ userId: string; nome: string; avatar?: string } | null>(null);
 
   const usuarioCorrente = useRef(user);
   usuarioCorrente.current = user;
@@ -192,6 +203,32 @@ const User = () => {
   useEffect(() => {
     if (!logado || !token) return;
     carregarNotificacoes();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [logado, token]);
+
+  // Carrega a lista de conversas do usuário logado (chat)
+  const carregarConversas = useCallback(async () => {
+    if (!token) return;
+    setCarregandoConversas(true);
+    try {
+      const res = await fetch("/mensagens/conversas", {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!res.ok) return;
+      const data = await res.json();
+      setConversas(Array.isArray(data) ? data : []);
+    } catch (err) {
+      console.error("Erro ao carregar conversas:", err);
+    } finally {
+      setCarregandoConversas(false);
+    }
+  }, [token]);
+
+  useEffect(() => {
+    if (!logado || !token) return;
+    carregarConversas();
+    const intervalo = setInterval(carregarConversas, INTERVALO_POLL_CONVERSAS_MS);
+    return () => clearInterval(intervalo);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [logado, token]);
 
@@ -483,6 +520,14 @@ const User = () => {
         console.error("Erro ao marcar notificação como lida:", err);
       }
     }
+    // Notificação de candidatura: em vez de só navegar pro perfil, já abre o perfil de
+    // quem se candidatou (e o contexto do trabalho, pra permitir contratar direto daqui).
+    if (notificacao.tipo === "candidatura" && notificacao.remetente) {
+      if (notificacao.trabalho) setTrabalhoContextoId(notificacao.trabalho);
+      setPerfilSelecionado(notificacao.remetente);
+      return;
+    }
+
     if (notificacao.link) {
       navigate(notificacao.link);
     }
@@ -867,6 +912,88 @@ const User = () => {
                     </div>
                   </button>
                 ))}
+              </div>
+            )}
+          </motion.div>
+
+          {/* Mensagens (chat) */}
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.5, delay: 0.2 }}
+            className="rounded-2xl bg-card border border-border p-8 mb-12"
+          >
+            <div className="flex items-center gap-2 mb-6">
+              <div className="w-10 h-10 rounded-lg bg-emerald/10 flex items-center justify-center">
+                <MessageCircle className="w-5 h-5 text-emerald" />
+              </div>
+              <div>
+                <h2 className="font-display text-2xl font-bold text-foreground">Mensagens</h2>
+                <p className="text-sm text-muted-foreground">
+                  Conversas com outros usuários da plataforma.
+                </p>
+              </div>
+            </div>
+
+            {carregandoConversas ? (
+              <div className="text-center py-10 text-muted-foreground">
+                <MessageCircle className="w-12 h-12 mx-auto mb-4 opacity-30 animate-pulse" />
+                <p>Carregando conversas...</p>
+              </div>
+            ) : conversas.length === 0 ? (
+              <div className="text-center py-10 text-muted-foreground">
+                <MessageCircle className="w-12 h-12 mx-auto mb-4 opacity-30" />
+                <p>Nenhuma conversa ainda.</p>
+                <p className="text-sm mt-1">
+                  Abra o perfil de alguém e clique em "Conversar" para começar.
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-2">
+                {conversas.map((c) => {
+                  const iniciais = (c.usuario.name || "")
+                    .split(" ")
+                    .map((p) => p[0])
+                    .filter(Boolean)
+                    .slice(0, 2)
+                    .join("")
+                    .toUpperCase();
+                  return (
+                    <button
+                      key={c.usuario._id}
+                      type="button"
+                      onClick={() => setChatAberto({ userId: c.usuario._id, nome: c.usuario.name, avatar: c.usuario.avatar })}
+                      className={`w-full text-left flex items-center gap-3 p-4 rounded-xl border transition-colors ${
+                        c.naoLidas > 0
+                          ? "border-emerald/40 bg-emerald/5 hover:bg-emerald/10"
+                          : "border-border bg-background/50 hover:bg-muted/50"
+                      }`}
+                    >
+                      <Avatar className="w-10 h-10">
+                        <AvatarImage src={c.usuario.avatar || undefined} alt={c.usuario.name} />
+                        <AvatarFallback className="bg-emerald text-primary-foreground text-xs font-bold">
+                          {iniciais || "BB"}
+                        </AvatarFallback>
+                      </Avatar>
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center justify-between gap-2">
+                          <p className={`text-sm truncate ${c.naoLidas > 0 ? "text-foreground font-medium" : "text-muted-foreground"}`}>
+                            {c.usuario.name}
+                          </p>
+                          <span className="text-xs text-muted-foreground shrink-0">
+                            {new Date(c.ultimaData).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}
+                          </span>
+                        </div>
+                        <p className="text-xs text-muted-foreground truncate">{c.ultimaMensagem}</p>
+                      </div>
+                      {c.naoLidas > 0 && (
+                        <span className="min-w-[20px] h-5 px-1.5 rounded-full bg-emerald text-primary-foreground text-xs font-bold flex items-center justify-center shrink-0">
+                          {c.naoLidas > 9 ? "9+" : c.naoLidas}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
               </div>
             )}
           </motion.div>
@@ -1256,6 +1383,19 @@ const User = () => {
               })()
             : undefined
         }
+        onIniciarConversa={(userId, nome, avatar) => {
+          setPerfilSelecionado(null);
+          setTrabalhoContextoId(null);
+          setChatAberto({ userId, nome, avatar });
+        }}
+      />
+
+      <ChatDialog
+        comUserId={chatAberto?.userId ?? null}
+        nomeContato={chatAberto?.nome}
+        avatarContato={chatAberto?.avatar}
+        onOpenChange={(open) => !open && setChatAberto(null)}
+        onEnviada={carregarConversas}
       />
     </div>
   );

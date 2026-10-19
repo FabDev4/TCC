@@ -18,6 +18,16 @@ const notificacaoSchema = new Schema({
         type: String,
         required: true
     },
+    remetente: { // Usuário que gerou a notificação (ex.: quem se candidatou) — opcional
+        type: Schema.Types.ObjectId,
+        ref: 'User',
+        default: null
+    },
+    trabalho: { // Trabalho relacionado, quando aplicável — opcional
+        type: Schema.Types.ObjectId,
+        ref: 'Trabalho',
+        default: null
+    },
     link: { // Rota do front para onde a notificação leva ao ser clicada (opcional)
         type: String,
         default: ""

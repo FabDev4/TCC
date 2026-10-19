@@ -127,7 +127,9 @@ router.post('/:id/candidatar', authMiddleware, async (req, res) => {
             destinatario: trabalho.publicante,
             tipo: 'candidatura',
             mensagem: `${candidato?.name || 'Um trabalhador'} se candidatou para "${trabalho.titulo}"`,
-            link: '/user'
+            link: '/user',
+            remetente: req.user.id,
+            trabalho: trabalho._id
         });
 
         res.status(200).json({ message: 'Inscrição realizada com sucesso!' });

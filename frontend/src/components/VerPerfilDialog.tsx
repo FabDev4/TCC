@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Mail, MapPin, Phone, Shield, Star, Building2, Wrench, CircleDot, User as UserIcon, CheckCircle2 } from "lucide-react";
+import { Mail, MapPin, Phone, Shield, Star, Building2, Wrench, CircleDot, User as UserIcon, CheckCircle2, MessageCircle } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -9,6 +9,7 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
+import { useAuth } from "@/auth/AuthContext";
 import { formatarPrecoHora, capitalizarTag } from "@/lib/jobTags";
 
 type PerfilPublico = {
@@ -40,13 +41,16 @@ type VerPerfilDialogProps = {
     contratando: boolean;
     onContratar: () => void;
   };
+  /** Chamado ao clicar em "Conversar" — abre o chat com esse usuário. Omitido = botão some. */
+  onIniciarConversa?: (userId: string, nome: string, avatar?: string) => void;
 };
 
 // Dialog somente leitura com o perfil público de um usuário — reutilizado na vitrine
 // de trabalhadores e na lista de candidatos de um trabalho (área da empresa).
 // Busca os dados por id porque quem abre o dialog nem sempre tem o perfil completo
 // em mãos (ex.: candidatos de um trabalho só trazem nome/avatar/contato).
-const VerPerfilDialog = ({ userId, onOpenChange, contratar }: VerPerfilDialogProps) => {
+const VerPerfilDialog = ({ userId, onOpenChange, contratar, onIniciarConversa }: VerPerfilDialogProps) => {
+  const { user: usuarioLogado } = useAuth();
   const [perfil, setPerfil] = useState<PerfilPublico | null>(null);
   const [carregando, setCarregando] = useState(false);
   const [erro, setErro] = useState("");
@@ -184,6 +188,16 @@ const VerPerfilDialog = ({ userId, onOpenChange, contratar }: VerPerfilDialogPro
                   ))}
                 </div>
               </div>
+            )}
+
+            {onIniciarConversa && usuarioLogado && perfil._id !== usuarioLogado.id && (
+              <Button
+                variant="outline"
+                className="w-full gap-2"
+                onClick={() => onIniciarConversa(perfil._id, perfil.name, perfil.avatar)}
+              >
+                <MessageCircle className="w-4 h-4" /> Conversar
+              </Button>
             )}
 
             {contratar && (

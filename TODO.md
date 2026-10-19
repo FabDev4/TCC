@@ -2,6 +2,21 @@
 
 > Histórico completo de cada sessão: veja [`CHANGELOG.md`](CHANGELOG.md).
 
+## Concluído (24/09/2026) — chat entre usuários + notificação de candidatura abre perfil
+
+- [x] Chat direto entre dois usuários (MVP por polling, sem WebSocket, igual às notificações):
+      `models/Mensagem.js` + `routes/mensagens.js` (`POST /mensagens/:destinatarioId`, `GET
+      /mensagens/:comUserId`, `GET /mensagens/conversas`).
+- [x] `ChatDialog.tsx`: janela de conversa reutilizável, com polling de 4s enquanto aberta.
+- [x] Seção "Mensagens" em `User.tsx`: lista de conversas (última mensagem, não lidas), polling de
+      30s igual ao das notificações.
+- [x] Botão "Conversar" no `VerPerfilDialog.tsx` (perfil público e lista de candidatos) para
+      iniciar uma conversa nova a partir de qualquer perfil.
+- [x] Notificação de candidatura agora leva direto ao perfil do candidato: `Notificacao` ganhou os
+      campos `remetente` e `trabalho`; ao clicar na notificação, `User.tsx` abre o
+      `VerPerfilDialog` (com contexto do trabalho, permitindo contratar direto dali) em vez de só
+      recarregar a própria página.
+
 ## Concluído (21/09/2026) — contratar candidato + ajustes pedidos
 
 - [x] Empresa contrata um candidato a partir do dialog de perfil (`POST
@@ -28,7 +43,7 @@
 4. ~~Notificações internas~~ (concluído — model, rotas, sino na Navbar, área no perfil; hoje só
    dispara em candidatura recebida)
 5. ~~Contratar candidato~~ (concluído acima)
-6. Chat entre empresa e trabalhador (MVP por polling, não WebSocket).
+6. ~~Chat entre empresa e trabalhador~~ (concluído acima — MVP por polling, não WebSocket)
 7. Notificação fora do site (Web Push) — avaliar como trabalho futuro/opcional, alternativa mais
    simples é e-mail.
 8. Recuperação de senha (`/recuperar`) — passo final antes de encerrar o projeto.

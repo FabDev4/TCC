@@ -6,6 +6,8 @@ import { Button } from "@/components/ui/button";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import Navbar from "@/components/Navbar";
 import VerPerfilDialog from "@/components/VerPerfilDialog";
+import ChatDialog from "@/components/ChatDialog";
+import { useAuth } from "@/auth/AuthContext";
 import { MAX_SERVICOS_VITRINE, formatarPrecoHora, capitalizarTag } from "@/lib/jobTags";
 
 type Trabalhador = {
@@ -23,11 +25,13 @@ type Trabalhador = {
 };
 
 const Trabalhadores = () => {
+  const { logado } = useAuth();
   const [trabalhadores, setTrabalhadores] = useState<Trabalhador[]>([]);
   const [busca, setBusca] = useState("");
   const [loading, setLoading] = useState(true);
   const [erro, setErro] = useState("");
   const [perfilSelecionado, setPerfilSelecionado] = useState<string | null>(null);
+  const [chatAberto, setChatAberto] = useState<{ userId: string; nome: string; avatar?: string } | null>(null);
 
   useEffect(() => {
     const carregar = async () => {
@@ -217,6 +221,21 @@ const Trabalhadores = () => {
       <VerPerfilDialog
         userId={perfilSelecionado}
         onOpenChange={(open) => !open && setPerfilSelecionado(null)}
+        onIniciarConversa={
+          logado
+            ? (userId, nome, avatar) => {
+                setPerfilSelecionado(null);
+                setChatAberto({ userId, nome, avatar });
+              }
+            : undefined
+        }
+      />
+
+      <ChatDialog
+        comUserId={chatAberto?.userId ?? null}
+        nomeContato={chatAberto?.nome}
+        avatarContato={chatAberto?.avatar}
+        onOpenChange={(open) => !open && setChatAberto(null)}
       />
     </div>
   );

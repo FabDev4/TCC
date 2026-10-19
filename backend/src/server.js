@@ -7,6 +7,7 @@ import 'dotenv/config';
 import users from './routes/users.js'
 import trabalhos from './routes/trabalhos.js'
 import notificacoes from './routes/notificacoes.js'
+import mensagens from './routes/mensagens.js'
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -33,6 +34,7 @@ const MONGOURL = process.env.MONGO_URL;
     app.use('/auth', users);
     app.use('/trabalhos', trabalhos);
     app.use('/notificacoes', notificacoes);
+    app.use('/mensagens', mensagens);
 
 // Startando servidor 
     async function startServer() {

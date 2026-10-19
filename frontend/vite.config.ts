@@ -28,6 +28,10 @@ proxy: {
         target: "http://localhost:3000",
         changeOrigin: true,
       },
+      "/mensagens": {
+        target: "http://localhost:3000",
+        changeOrigin: true,
+      },
     },
   },
   plugins: [react(), mode === "development" && componentTagger()].filter(Boolean),
